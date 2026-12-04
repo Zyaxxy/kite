@@ -184,7 +184,11 @@ export function AssetTable({
       (asset) =>
         (filter === "all" ||
           (filter === "xstocks" && asset.issuer === "xstocks") ||
-          (filter === "prestocks" && asset.issuer === "prestocks") ||
+          (filter === "ondo" && asset.issuer === "ondo") ||
+          (filter === "commodities" &&
+            (asset.kind === "commodity" || asset.issuer === "commodities")) ||
+          (filter === "prestocks" &&
+            (asset.issuer === "prestocks" || asset.issuer === "tessera")) ||
           (filter === "etf" && asset.kind === "etf") ||
           (filter === "saved" && watchlist.includes(asset.mint))) &&
         `${asset.name} ${asset.symbol} ${asset.underlyingSymbol} ${asset.mint}`
@@ -238,8 +242,11 @@ export function AssetTable({
         {[
           ["all", "All assets"],
           ["xstocks", "xStocks"],
+          ["ondo", "Ondo RWAs"],
+          ["commodities", "Commodities"],
+          ["etf", "ETFs"],
           ["backpack", "Backpack"],
-          ["prestocks", "PreStocks"],
+          ["prestocks", "Pre-IPO"],
           ["saved", "Saved"],
         ].map(([id, label]) => (
           <button
@@ -307,11 +314,17 @@ export function AssetTable({
                               ? "Trading paused"
                               : asset.issuer === "xstocks"
                                 ? "xStocks"
-                                : asset.issuer === "prestocks"
-                                  ? "PreStocks"
-                                  : asset.issuer === "backpack"
-                                    ? "Backpack"
-                                    : "Tokenized"}
+                                : asset.issuer === "ondo"
+                                  ? "Ondo RWA"
+                                  : asset.issuer === "commodities"
+                                    ? "Commodity"
+                                    : asset.issuer === "tessera"
+                                      ? "Tessera"
+                                      : asset.issuer === "prestocks"
+                                        ? "PreStocks"
+                                        : asset.issuer === "backpack"
+                                          ? "Backpack"
+                                          : asset.coingeckoIssuerName || "Tokenized"}
                           </small>
                         </span>
                       </Link>

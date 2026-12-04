@@ -5,6 +5,10 @@ import {
 } from "./backpack";
 import { hydratePythPrices } from "./pyth-oracle";
 import { type BasketLiquidityAudit } from "./basket/liquidity-audit";
+import {
+  fetchCoinGeckoSolanaRwas,
+  type CoinGeckoRwaAssetType,
+} from "./coingecko-rwa";
 
 /** Mainnet issuer catalogs and observed onchain market prices. Unknown values stay null. */
 export const MAINNET_USDC_MINT = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
@@ -16,8 +20,23 @@ export interface MarketAsset {
   symbol: string;
   name: string;
   decimals: number | null;
-  issuer: "xstocks" | "prestocks" | "backpack" | "other";
-  kind: "equity" | "etf" | "pre-ipo" | "unknown";
+  issuer:
+    | "xstocks"
+    | "prestocks"
+    | "backpack"
+    | "ondo"
+    | "tessera"
+    | "commodities"
+    | "securitize"
+    | "other";
+  kind:
+    | "equity"
+    | "etf"
+    | "pre-ipo"
+    | "commodity"
+    | "treasury"
+    | "rwa"
+    | "unknown";
   logoUrl: string | null;
   priceUsd: number | null;
   change24hPct: number | null;
@@ -28,14 +47,22 @@ export interface MarketAsset {
   priceObservedAt: string | null;
   /** Source of the tradable token price; underlying share quotes are kept separate. */
   priceSource?:
-    "jupiter-tokens-v2" | "jupiter-price-v3" | "prestocks-issuer" | null;
+    | "jupiter-tokens-v2"
+    | "jupiter-price-v3"
+    | "prestocks-issuer"
+    | "coingecko-rwa"
+    | null;
   priceBlockId?: number | null;
   underlyingPriceUsd?: number | null;
   underlyingPriceUpdatedAt?: string | null;
   underlyingMarketCapUsd?: number | null;
-  underlyingPriceSource?: "pyth" | "jupiter-stock-data" | null;
+  underlyingPriceSource?: "pyth" | "jupiter-stock-data" | "coingecko-rwa" | null;
   underlyingConfidenceUsd?: number | null;
   isRealTimePyth?: boolean;
+  coingeckoRwaId?: string | null;
+  coingeckoCoinId?: string | null;
+  coingeckoIssuerName?: string | null;
+  fairPricePremiumBps?: number | null;
   verified: boolean;
   sourceUrl: string;
   underlyingSymbol: string;
@@ -89,6 +116,9 @@ export interface MarketOptions {
   jupiterBaseUrl?: string;
   pythApiKey?: string;
   pythBaseUrl?: string;
+  coingeckoApiKey?: string;
+  coingeckoBaseUrl?: string;
+  includeCoinGeckoRwas?: boolean;
   fetcher?: typeof fetch;
   signal?: AbortSignal;
   /** Reuse a separately verified issuer catalog without waiting for all prices. */
@@ -909,6 +939,110 @@ export async function getMainnetCatalog(
     warnings.push(
       "Backpack securities catalog could not be loaded. Retry to discover its listings.",
     );
+
+  const cgKey =
+    options.coingeckoApiKey?.trim() ||
+    (typeof process !== "undefined" && !options.fetcher
+      ? process.env?.COINGECKO_API_KEY?.trim()
+      : undefined);
+  const enableCoinGecko =
+    options.includeCoinGeckoRwas === true ||
+    (options.includeCoinGeckoRwas !== false && Boolean(cgKey));
+  if (enableCoinGecko) {
+    try {
+      const cg = await fetchCoinGeckoSolanaRwas({
+        apiKey: cgKey,
+        baseUrl: options.coingeckoBaseUrl,
+        fetcher: options.fetcher,
+        signal: metadataOptions.signal,
+      });
+      sources.push("CoinGecko RWA Markets");
+      warnings.push(...cg.warnings);
+      const mapKind = (t: CoinGeckoRwaAssetType): MarketAsset["kind"] => {
+        if (t === "stock") return "equity";
+        if (t === "etf" || t === "pre-ipo" || t === "commodity" || t === "treasury") {
+          return t;
+        }
+        return "rwa";
+      };
+      const mapIssuer = (issuerId: string): MarketAsset["issuer"] => {
+        if (issuerId === "xstocks-ecosystem") return "xstocks";
+        if (issuerId === "ondo-tokenized-assets") return "ondo";
+        if (issuerId === "prestocks-ecosystem") return "prestocks";
+        if (issuerId === "tessera-tokenized-pre-ipo-assets") return "tessera";
+        if (issuerId === "securitize-ecosystem") return "securitize";
+        if (issuerId === "backpack-securities-ecosystem") return "backpack";
+        if (
+          issuerId === "paxos-ecosystem" ||
+          issuerId === "tether-ecosystem" ||
+          issuerId === "matrixdock-ecosystem" ||
+          issuerId === "mks-pamp-ecosystem" ||
+          issuerId === "vnx-commodities-ag-ecosystem"
+        ) {
+          return "commodities";
+        }
+        return "other";
+      };
+      for (const item of cg.tokens) {
+        const existing = byMint.get(item.solanaMint);
+        const rwaMarket = item.rwaId ? cg.marketsById.get(item.rwaId) : undefined;
+        if (existing) {
+          existing.coingeckoRwaId = item.rwaId ?? existing.coingeckoRwaId ?? null;
+          existing.coingeckoCoinId = item.coinId;
+          existing.coingeckoIssuerName = item.issuerName;
+          if (existing.kind === "unknown") existing.kind = mapKind(item.assetType);
+          if (!existing.logoUrl && item.imageUrl) existing.logoUrl = item.imageUrl;
+          if (existing.priceUsd === null && item.priceUsd !== null) {
+            existing.priceUsd = item.priceUsd;
+            existing.priceSource = "coingecko-rwa";
+            existing.priceObservedAt = item.lastUpdated ?? new Date().toISOString();
+          }
+          if (
+            existing.underlyingPriceUsd == null &&
+            rwaMarket?.currentPriceUsd != null
+          ) {
+            existing.underlyingPriceUsd = rwaMarket.currentPriceUsd;
+            existing.underlyingPriceSource = "coingecko-rwa";
+            existing.underlyingPriceUpdatedAt = rwaMarket.lastUpdated;
+          }
+          continue;
+        }
+        const asset = baseAsset(
+          item.solanaMint,
+          item.symbol,
+          item.name,
+          mapIssuer(item.issuerId),
+          `https://www.coingecko.com/en/coins/${encodeURIComponent(item.coinId)}`,
+        );
+        asset.kind = mapKind(item.assetType);
+        asset.underlyingSymbol = item.symbol.replace(/(ON|X)$/i, "") || item.symbol;
+        asset.logoUrl = item.imageUrl;
+        asset.priceUsd = item.priceUsd;
+        asset.priceSource = item.priceUsd !== null ? "coingecko-rwa" : null;
+        asset.priceObservedAt =
+          item.priceUsd !== null
+            ? item.lastUpdated ?? new Date().toISOString()
+            : null;
+        asset.change24hPct = item.priceChange24hPct;
+        asset.volume24hUsd = item.volume24hUsd;
+        asset.marketCapUsd = item.marketCapUsd;
+        asset.coingeckoRwaId = item.rwaId;
+        asset.coingeckoCoinId = item.coinId;
+        asset.coingeckoIssuerName = item.issuerName;
+        if (rwaMarket?.currentPriceUsd != null) {
+          asset.underlyingPriceUsd = rwaMarket.currentPriceUsd;
+          asset.underlyingPriceSource = "coingecko-rwa";
+          asset.underlyingPriceUpdatedAt = rwaMarket.lastUpdated;
+        }
+        byMint.set(asset.mint, asset);
+      }
+    } catch {
+      warnings.push(
+        "CoinGecko RWA catalog enrichment is temporarily unavailable.",
+      );
+    }
+  }
+
   const assets = [...byMint.values()];
   return {
     assets,
@@ -1101,6 +1235,18 @@ export async function getMainnetMarkets(
   };
   for (let index = 0; index < priceBatches.length; index += 3)
     await Promise.all(priceBatches.slice(index, index + 3).map(hydratePrices));
+  for (const asset of byMint.values()) {
+    if (
+      asset.priceUsd !== null &&
+      asset.underlyingPriceUsd != null &&
+      asset.underlyingPriceUsd > 0
+    ) {
+      asset.fairPricePremiumBps = Math.round(
+        ((asset.priceUsd - asset.underlyingPriceUsd) / asset.underlyingPriceUsd) *
+          10_000,
+      );
+    }
+  }
   return snapshot();
 
   function snapshot(): MarketSnapshot {

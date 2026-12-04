@@ -32,4 +32,38 @@ pub mod kite_guard {
     pub fn close_plan(ctx: Context<ClosePlan>) -> Result<()> {
         instructions::close_plan(ctx)
     }
+
+    pub fn configure_guard_policy(
+        ctx: Context<ConfigureGuardPolicy>,
+        max_premium_bps: u16,
+        keeper: Pubkey,
+    ) -> Result<()> {
+        instructions::configure_guard_policy(ctx, max_premium_bps, keeper)
+    }
+
+    pub fn set_guard_paused(
+        ctx: Context<SetGuardPaused>,
+        paused: bool,
+        pause_reason: u8,
+    ) -> Result<()> {
+        instructions::set_guard_paused(ctx, paused, pause_reason)
+    }
+
+    pub fn record_guarded_fill(
+        ctx: Context<RecordGuardedFill>,
+        raw_amount: u64,
+        multiplier_e9: u64,
+        onchain_multiplier_e9: u64,
+        quote_price_micros: u64,
+        fair_price_micros: u64,
+    ) -> Result<()> {
+        instructions::record_guarded_fill(
+            ctx,
+            raw_amount,
+            multiplier_e9,
+            onchain_multiplier_e9,
+            quote_price_micros,
+            fair_price_micros,
+        )
+    }
 }

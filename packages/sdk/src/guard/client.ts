@@ -61,6 +61,21 @@ export function findPlanPda(
   );
 }
 
+/**
+ * Derives the Drip GuardPolicy companion PDA for a Plan.
+ */
+export function findGuardPolicyPda(
+  planAddress: PublicKey | string,
+  programId: PublicKey = KITE_GUARD_PROGRAM_ID,
+): [PublicKey, number] {
+  const planKey =
+    typeof planAddress === "string" ? new PublicKey(planAddress) : planAddress;
+  return PublicKey.findProgramAddressSync(
+    [Buffer.from("guard_policy"), planKey.toBuffer()],
+    programId,
+  );
+}
+
 import type { KiteGuard } from "./kite_guard";
 import KiteGuardIdl from "./kite_guard.json";
 export type { KiteGuard };

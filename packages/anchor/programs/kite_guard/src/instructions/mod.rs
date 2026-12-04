@@ -1,7 +1,9 @@
 pub mod create_plan;
 pub mod execute_swap;
 pub mod close_plan;
+pub mod guard_policy;
 
 pub use create_plan::*;
 pub use execute_swap::*;
 pub use close_plan::*;
+pub use guard_policy::*;

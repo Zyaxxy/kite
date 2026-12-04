@@ -19,13 +19,17 @@ import {
   composeV1Transaction,
   composeDevnetV0Transaction,
   decodeGuardPlan,
+  decodeGuardPolicy,
   decodeRecurringPayment,
   decodeSubscriptionAuthority,
   DEVNET_RECURRING_BASKETS,
   DEVNET_XSTOCK_CATALOG,
+  findGuardPolicyPda,
   guardDuePeriod,
   guardSubscriptionAuthority,
   guardMockMintAuthority,
+  isInPostExDateMultiplierWindow,
+  fetchBackedCorporateActions,
   KITE_GUARD_PROGRAM_ID,
   MAINNET_SUBSCRIPTIONS_PROGRAM,
   resolveDevnetBasketAssets,
@@ -726,6 +730,58 @@ async function runCollector(): Promise<CollectorSummary> {
   const entries =
     start > 0 ? [...ordered.slice(start), ...ordered.slice(0, start)] : ordered;
   const decoded = new Map<string, DevnetGuardPlan>();
+  const pausedPlans = new Set<string>();
+  const planAddresses = entries.slice(0, 32).map((entry) => entry.pubkey);
+  if (planAddresses.length > 0) {
+    try {
+      const policyAddrs = planAddresses.map(
+        (addr) => findGuardPolicyPda(addr)[0].toBase58(),
+      );
+      const policyAccounts = await loadAccounts(policyAddrs);
+      planAddresses.forEach((addr, idx) => {
+        const rawPolicy = policyAccounts.get(policyAddrs[idx]);
+        if (rawPolicy && rawPolicy.owner === GUARD_PROGRAM && rawPolicy.data[1] === "base64") {
+          try {
+            const policy = decodeGuardPolicy(
+              Buffer.from(rawPolicy.data[0], "base64"),
+              policyAddrs[idx],
+            );
+            if (policy.paused) pausedPlans.add(addr);
+          } catch {
+            // Ignore malformed companion policy accounts
+          }
+        }
+      });
+    } catch {
+      // Non-fatal: continue if policy batch read fails
+    }
+  }
+  const activeSymbols = [
+    ...new Set(
+      DEVNET_XSTOCK_CATALOG.map((item) => item.underlyingSymbol),
+    ),
+  ].slice(0, 6);
+  const symbolByMint = new Map<string, string>();
+  try {
+    for (const token of manifest().tokens) {
+      if (token.mint) symbolByMint.set(token.mint, token.underlyingSymbol);
+    }
+  } catch {
+    // Unprovisioned manifest has no mints yet
+  }
+  const corporateActionPausedSymbols = new Set<string>();
+  if (entries.length > 0 && symbolByMint.size > 0) {
+    const feeds = await Promise.allSettled(
+      activeSymbols.map((sym) => fetchBackedCorporateActions(sym)),
+    );
+    const nowMs = Number(nowSeconds) * 1000;
+    for (const feedRes of feeds) {
+      if (feedRes.status !== "fulfilled" || feedRes.value.status !== "available") continue;
+      if (feedRes.value.actions.some((action) => isInPostExDateMultiplierWindow(action, nowMs))) {
+        corporateActionPausedSymbols.add(feedRes.value.symbol);
+      }
+    }
+  }
   let lastScanned: string | undefined;
   const summary = await runIsolatedCollector({
     entries,
@@ -745,6 +801,16 @@ async function runCollector(): Promise<CollectorSummary> {
         pubkey,
       );
       decoded.set(pubkey, plan);
+      if (pausedPlans.has(pubkey)) {
+        return null;
+      }
+      if (corporateActionPausedSymbols.size > 0) {
+        const touchesPausedAsset = plan.outputs.some((output) => {
+          const sym = symbolByMint.get(output.mint);
+          return sym ? corporateActionPausedSymbols.has(sym) : false;
+        });
+        if (touchesPausedAsset) return null;
+      }
       try {
         return guardDuePeriod(plan, nowSeconds);
       } catch {

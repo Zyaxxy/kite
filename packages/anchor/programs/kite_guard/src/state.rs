@@ -47,3 +47,26 @@ pub struct DelegationData {
     pub amount: u64,
     pub pulled: u64,
 }
+
+#[account]
+pub struct GuardPolicy {
+    pub version: u8,
+    pub plan: Pubkey,
+    pub owner: Pubkey,
+    pub keeper: Pubkey,
+    pub paused: bool,
+    pub pause_reason: u8,
+    pub max_premium_bps: u16,
+    pub last_fair_price_micros: u64,
+    pub last_quote_price_micros: u64,
+    pub last_multiplier_e9: u64,
+    pub total_fills: u64,
+    pub total_raw_units: u64,
+    pub total_scaled_units: u64,
+    pub updated_at: i64,
+    pub bump: u8,
+}
+
+impl GuardPolicy {
+    pub const MAX_SIZE: usize = 1 + 32 + 32 + 32 + 1 + 1 + 2 + 8 * 7 + 1;
+}

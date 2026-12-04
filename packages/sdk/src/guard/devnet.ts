@@ -60,16 +60,21 @@ export function composeDevnetV0Transaction(input: {
 }
 import {
   TOKEN_PROGRAM_ID,
+  TOKEN_2022_PROGRAM_ID,
   getAssociatedTokenAddressSync,
   createAssociatedTokenAccountIdempotentInstruction,
+  unpackMint,
+  getScaledUiAmountConfig,
 } from "@solana/spl-token";
 import { kitInstructionToWeb3 } from "../basket/mainnet";
 import { MAINNET_SUBSCRIPTIONS_PROGRAM } from "../subscriptions/mainnet";
 import {
   KITE_GUARD_PROGRAM_ID,
   allocateGuardFunding,
+  findGuardPolicyPda,
   validatePlanTerms,
 } from "./client";
+import { floatMultiplierToE9, MAX_GUARD_PREMIUM_BPS } from "./drip-guard";
 
 export const DEVNET_RAYDIUM_CPMM_PROGRAM = new PublicKey(
   "DRaycpLY18LhpbydsBWbVJtxpNv9oXPgjRSfpF2bWpYb",
@@ -752,3 +757,203 @@ export const decodeGuardPlanV2 = decodeGuardPlan;
 export const validateGuardPlanV2 = validateGuardPlan;
 export type DevnetGuardPlanV2 = DevnetGuardPlan;
 export type DevnetGuardOutputV2 = DevnetGuardOutput;
+
+const GUARD_POLICY_ACCOUNT = [107, 191, 180, 105, 73, 62, 255, 192];
+const CONFIGURE_GUARD_POLICY = [94, 17, 43, 115, 22, 114, 107, 160];
+const SET_GUARD_PAUSED = [124, 190, 24, 212, 71, 184, 73, 113];
+const RECORD_GUARDED_FILL = [17, 197, 185, 214, 197, 154, 58, 111];
+
+export interface DevnetGuardPolicy {
+  address: string;
+  version: 1;
+  plan: string;
+  owner: string;
+  keeper: string;
+  paused: boolean;
+  pauseReason: number;
+  maxPremiumBps: number;
+  lastFairPriceMicros: bigint;
+  lastQuotePriceMicros: bigint;
+  lastMultiplierE9: bigint;
+  totalFills: bigint;
+  totalRawUnits: bigint;
+  totalScaledUnits: bigint;
+  updatedAt: bigint;
+  bump: number;
+}
+
+export function decodeGuardPolicy(
+  data: Uint8Array,
+  address: string,
+): DevnetGuardPolicy {
+  const bytes = Buffer.from(data);
+  if (
+    bytes.length !== 172 ||
+    !bytes.subarray(0, 8).equals(Buffer.from(GUARD_POLICY_ACCOUNT)) ||
+    bytes[8] !== 1
+  ) {
+    throw new Error("Unsupported Guard policy version or layout.");
+  }
+  let cursor = 9;
+  const pub = () => {
+    const value = new PublicKey(bytes.subarray(cursor, cursor + 32)).toBase58();
+    cursor += 32;
+    return value;
+  };
+  const plan = pub();
+  const owner = pub();
+  const keeper = pub();
+  const paused = bytes[cursor++] === 1;
+  const pauseReason = bytes[cursor++];
+  const maxPremiumBps = bytes.readUInt16LE(cursor);
+  cursor += 2;
+  const lastFairPriceMicros = bytes.readBigUInt64LE(cursor);
+  cursor += 8;
+  const lastQuotePriceMicros = bytes.readBigUInt64LE(cursor);
+  cursor += 8;
+  const lastMultiplierE9 = bytes.readBigUInt64LE(cursor);
+  cursor += 8;
+  const totalFills = bytes.readBigUInt64LE(cursor);
+  cursor += 8;
+  const totalRawUnits = bytes.readBigUInt64LE(cursor);
+  cursor += 8;
+  const totalScaledUnits = bytes.readBigUInt64LE(cursor);
+  cursor += 8;
+  const updatedAt = bytes.readBigInt64LE(cursor);
+  cursor += 8;
+  const bump = bytes[cursor];
+  return {
+    address: key(address).toBase58(),
+    version: 1,
+    plan,
+    owner,
+    keeper,
+    paused,
+    pauseReason,
+    maxPremiumBps,
+    lastFairPriceMicros,
+    lastQuotePriceMicros,
+    lastMultiplierE9,
+    totalFills,
+    totalRawUnits,
+    totalScaledUnits,
+    updatedAt,
+    bump,
+  };
+}
+
+export function buildConfigureGuardPolicyInstruction(params: {
+  owner: string;
+  plan: string;
+  keeper: string;
+  maxPremiumBps: number;
+}): TransactionInstruction {
+  if (
+    !Number.isSafeInteger(params.maxPremiumBps) ||
+    params.maxPremiumBps < 0 ||
+    params.maxPremiumBps > MAX_GUARD_PREMIUM_BPS
+  ) {
+    throw new Error(
+      `Guard premium cap must be between 0 and ${MAX_GUARD_PREMIUM_BPS} bps.`,
+    );
+  }
+  const [guardPolicy] = findGuardPolicyPda(params.plan);
+  return new TransactionInstruction({
+    programId: KITE_GUARD_PROGRAM_ID,
+    data: Buffer.concat([
+      Buffer.from(CONFIGURE_GUARD_POLICY),
+      u16(params.maxPremiumBps),
+      key(params.keeper).toBuffer(),
+    ]),
+    keys: [
+      meta(params.owner, true, true),
+      meta(params.plan),
+      meta(guardPolicy, true),
+      meta(SystemProgram.programId),
+    ],
+  });
+}
+
+export function buildSetGuardPausedInstruction(params: {
+  authority: string;
+  plan: string;
+  paused: boolean;
+  pauseReason: number;
+}): TransactionInstruction {
+  if (!Number.isSafeInteger(params.pauseReason) || params.pauseReason < 0 || params.pauseReason > 255) {
+    throw new Error("Invalid guard pause reason code.");
+  }
+  const [guardPolicy] = findGuardPolicyPda(params.plan);
+  return new TransactionInstruction({
+    programId: KITE_GUARD_PROGRAM_ID,
+    data: Buffer.concat([
+      Buffer.from(SET_GUARD_PAUSED),
+      Buffer.from([params.paused ? 1 : 0, params.pauseReason]),
+    ]),
+    keys: [
+      meta(params.authority, false, true),
+      meta(params.plan),
+      meta(guardPolicy, true),
+    ],
+  });
+}
+
+export function buildRecordGuardedFillInstruction(params: {
+  owner: string;
+  plan: string;
+  rawAmount: bigint;
+  multiplierE9: bigint;
+  onchainMultiplierE9: bigint;
+  quotePriceMicros: bigint;
+  fairPriceMicros: bigint;
+}): TransactionInstruction {
+  const [guardPolicy] = findGuardPolicyPda(params.plan);
+  return new TransactionInstruction({
+    programId: KITE_GUARD_PROGRAM_ID,
+    data: Buffer.concat([
+      Buffer.from(RECORD_GUARDED_FILL),
+      u64(params.rawAmount),
+      u64(params.multiplierE9),
+      u64(params.onchainMultiplierE9),
+      u64(params.quotePriceMicros),
+      u64(params.fairPriceMicros),
+    ]),
+    keys: [
+      meta(params.owner, false, true),
+      meta(params.plan),
+      meta(guardPolicy, true),
+    ],
+  });
+}
+
+/**
+ * Read Token-2022's on-chain ScaledUiAmountConfig multiplier in 1e9 fixed-point units.
+ * Returns 1_000_000_000n (1.0x) for classic SPL mints or Token-2022 mints without scaling.
+ */
+export function readOnchainScaledUiMultiplierE9(
+  mintAddress: string | PublicKey,
+  accountInfo: { owner: PublicKey; data: Uint8Array | Buffer },
+  nowSeconds: number = Math.floor(Date.now() / 1000),
+): bigint {
+  if (!accountInfo.owner.equals(TOKEN_2022_PROGRAM_ID)) {
+    return 1_000_000_000n;
+  }
+  const mint = unpackMint(
+    key(mintAddress),
+    {
+      executable: false,
+      owner: accountInfo.owner,
+      lamports: 1,
+      data: Buffer.from(accountInfo.data),
+    },
+    TOKEN_2022_PROGRAM_ID,
+  );
+  const config = getScaledUiAmountConfig(mint);
+  if (!config) return 1_000_000_000n;
+  const effective = Number(config.newMultiplierEffectiveTimestamp);
+  const activeMultiplier =
+    effective > 0 && nowSeconds >= effective
+      ? config.newMultiplier
+      : config.multiplier;
+  return floatMultiplierToE9(activeMultiplier);
+}

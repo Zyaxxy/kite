@@ -32,4 +32,16 @@ pub enum KiteGuardError {
     FundingBalanceMismatch,
     #[msg("Recurring funding and output mints must have no freeze authority.")]
     UnsupportedFreezeAuthority,
+    #[msg("Plan execution is paused by the Drip corporate-action or price guard.")]
+    GuardPaused,
+    #[msg("Quoted price exceeds the plan's fair-price premium cap.")]
+    PriceCapExceeded,
+    #[msg("Token-2022 scaled multiplier differs from the on-chain extension beyond 0.1%.")]
+    MultiplierMismatch,
+    #[msg("Only the plan owner or configured guard keeper may update pause state.")]
+    UnauthorizedGuardKeeper,
+    #[msg("Guard premium cap must be between 0 and 5,000 bps.")]
+    InvalidPriceCap,
+    #[msg("Token-2022 multiplier must be strictly positive.")]
+    InvalidMultiplier,
 }

@@ -10,3 +10,7 @@ pub const SUBSCRIPTIONS_PROGRAM: Pubkey = pubkey!("De1egAFMkMWZSN5rYXRj9CAdheBam
 pub const ASSOCIATED_TOKEN_PROGRAM: Pubkey = pubkey!("ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL");
 pub const MOCK_MINT_AUTHORITY_SEED: &[u8] = b"mock_mint_authority";
 pub const MOCK_ROUTE_ACCOUNTS: usize = 2;
+pub const GUARD_POLICY_SEED: &[u8] = b"guard_policy";
+pub const MULT_SCALE: u128 = 1_000_000_000;
+pub const MULTIPLIER_TOLERANCE_BPS: u16 = 10;
+pub const MAX_GUARD_PREMIUM_BPS: u16 = 5_000;

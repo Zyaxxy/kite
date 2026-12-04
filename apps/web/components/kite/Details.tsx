@@ -42,6 +42,7 @@ import { StockResearchPanel } from "./StockResearch";
 import { PaperSwap } from "./PaperSwap";
 import { researchClient } from "./research-client";
 import { BasketPerformancePanel } from "./BasketPerformancePanel";
+import { RwaInsightsPanel } from "./RwaInsightsPanel";
 
 export function PaperTrade({ asset }: { asset: MarketAsset }) {
   const { paper, trade, swap, snapshot, hydrated, accountReadFailed } =
@@ -631,11 +632,16 @@ export function StockDetail({ symbol }: { symbol: string }) {
                     ? "ETF"
                     : asset.kind === "equity"
                       ? "Equity"
-                      : "Tokenized asset"}
+                      : asset.kind === "commodity"
+                        ? "Commodity RWA"
+                        : asset.kind === "treasury"
+                          ? "Treasury RWA"
+                          : "Tokenized RWA"}
               </dd>
             </div>
           </dl>
           <StockResearchPanel key={asset.mint} asset={asset} />
+          <RwaInsightsPanel key={`rwa-${asset.mint}`} asset={asset} />
           <div className="panel panel-pad">
             <h3>Know what you own</h3>
             <p
@@ -665,9 +671,10 @@ export function StockDetail({ symbol }: { symbol: string }) {
               </a>
               <a
                 href={
-                  asset.issuer === "prestocks"
+                  asset.sourceUrl ||
+                  (asset.issuer === "prestocks"
                     ? "https://prestocks.com"
-                    : "https://xstocks.com"
+                    : "https://xstocks.com")
                 }
                 target="_blank"
                 rel="noreferrer"

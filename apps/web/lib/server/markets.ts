@@ -100,7 +100,12 @@ export async function getServerMarketCatalog(): Promise<MarketSnapshot> {
       }
     }
 
-    const value = withCurrentBasketDefinitions(await getMainnetCatalog());
+    const value = withCurrentBasketDefinitions(
+      await getMainnetCatalog({
+        coingeckoApiKey: process.env.COINGECKO_API_KEY,
+        coingeckoBaseUrl: process.env.COINGECKO_BASE_URL,
+      }),
+    );
     catalog = {
       value,
       expiresAt: Date.now() + catalogLifetime(value),
@@ -190,6 +195,8 @@ function refresh(initial?: MarketSnapshot): Promise<MarketSnapshot> {
     const value = await getMainnetMarkets({
       jupiterApiKey: process.env.JUPITER_API_KEY,
       pythApiKey: process.env.PYTH_API_KEY || process.env.HERMES_API_KEY,
+      coingeckoApiKey: process.env.COINGECKO_API_KEY,
+      coingeckoBaseUrl: process.env.COINGECKO_BASE_URL,
       catalog: identity,
       includePriceReferences,
       priceFallbackMints: [...fallbackQuotes.keys()],
