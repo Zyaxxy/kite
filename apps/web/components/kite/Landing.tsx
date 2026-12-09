@@ -2,555 +2,1065 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  ArrowDown,
-  ArrowRight,
-  ArrowUpRight,
-  BookOpen,
-  Check,
-  ChevronDown,
-  Layers3,
-  ShieldCheck,
-  Wallet2,
-} from "lucide-react";
-import { resolveAllMarketBaskets, type MarketSnapshot } from "@kite/sdk";
-import { Brand } from "./Brand";
-import { useKite } from "./State";
-import { AssetAvatar } from "./MarketUI";
-import { SocialLinks } from "./SocialLinks";
-import { LandingRecurring } from "./LandingRecurring";
-import { LandingResearch } from "./LandingResearch";
-import { LandingNavigation } from "./LandingNavigation";
-import { LandingMarket } from "./LandingMarket";
-import { LandingSources } from "./LandingSources";
+  resolveAllMarketBaskets,
+  type MarketAsset,
+  type MarketSnapshot,
+  type StockResearch,
+} from "@kite/sdk";
+import { useMarketSnapshot } from "./useMarketSnapshot";
 import { PrivacyChoicesButton } from "./PrivacyChoices";
-import { useLandingMotion } from "./landing-motion";
 import styles from "./Landing.module.css";
 
-const questions = [
+const landingResearchCache = new Map<string, StockResearch>();
+
+async function fetchLandingResearch(
+  mint: string,
+  signal: AbortSignal,
+): Promise<StockResearch | null> {
+  const cached = landingResearchCache.get(mint);
+  if (cached) return cached;
+  const response = await fetch(`/api/research?mint=${encodeURIComponent(mint)}`, {
+    headers: { Accept: "application/json" },
+    cache: "no-store",
+    credentials: "omit",
+    signal,
+  });
+  if (!response.ok) return null;
+  const data: unknown = await response.json();
+  if (
+    !data ||
+    typeof data !== "object" ||
+    (data as StockResearch).mint !== mint ||
+    !Array.isArray((data as StockResearch).news)
+  ) {
+    return null;
+  }
+  const research = data as StockResearch;
+  landingResearchCache.set(mint, research);
+  return research;
+}
+
+const PREFERRED_HERO_SYMBOLS = ["AAPL", "NVDA", "TSLA", "MSFT", "AMZN"];
+const PREFERRED_BASKET_IDS = [
+  "sol-ai-infra",
+  "sol-mag7",
+  "sol-payment-networks",
+];
+
+const FAQ_LEFT = [
   [
-    "What am I investing in?",
-    "Tokenized securities represent issuer-defined exposure to stocks and other assets. They are not a direct brokerage share purchase. Check the issuer, eligibility, underlying asset and token details before investing. Kite brings that research and the available Solana tokens into one interface.",
+    "What are tokenized equities?",
+    "Tokenized equities are on-chain tokens on Solana that track public or pre-IPO equity exposure from observed issuers such as xStocks, PreStocks, and Backpack Securities. Kite clearly distinguishes token market prices from underlying exchange share prices.",
   ],
   [
-    "What does vaultless mean?",
-    "Kite does not use a custodial vault for mainnet stock or basket purchases. You approve transactions with your wallet, and purchased tokens settle to your wallet accounts. Token issuers, trading venues and the network still carry risks.",
+    "Is Kite a centralized exchange?",
+    "No. Kite is a non-custodial interface for researching and trading tokenized equities from your own Solana wallet. Kite never holds your funds, private keys, or assets in a custodial vault.",
   ],
   [
-    "Can I automate real-money investments today?",
-    "Mainnet recurring investing is not yet available. Wallet SIP/DCA is a separate devnet demonstration: a bounded plan collects test KUSD and mints test stock outputs to your wallet. You can also practice recurring investing in paper mode.",
+    "What is the mainnet vs devnet boundary?",
+    "Spot trades and stock basket purchases execute live on Solana mainnet and settle directly to your wallet. Automated recurring investing (vaultless SIP/DCA) is a separate Solana devnet demo using test KUSD and test stock outputs.",
   ],
   [
-    "How does a basket purchase work?",
-    "A basket is a set of individual assets with defined allocation weights. Review the constituents, minimum outputs, fees and transaction count before signing. Kite attempts a complete transaction first; larger routes may require an ordered Jito bundle. Availability depends on the full route, and bundle execution is not unconditionally atomic.",
-  ],
-  [
-    "Can I try Kite before connecting a wallet?",
-    "Yes. Browse the markets and research, or start with $10,000 in virtual cash and no seeded holdings in paper mode. Paper recurring runs due installments only while the app is open and does not backfill missed intervals. Paper results are not a forecast of real execution.",
+    "Where do basket outputs settle?",
+    "Every constituent token in a 2–12 asset basket settles directly into your connected wallet. Baskets are allocation definitions totaling 100%, not synthetic wrapper tokens or pooled vaults.",
   ],
 ] as const;
+
+const FAQ_RIGHT = [
+  [
+    "What can I do in Paper mode?",
+    "Paper mode gives you $10,000 in virtual cash with no seeded holdings so you can research markets, test custom basket allocations, and practice trade reviews before connecting a wallet.",
+  ],
+  [
+    "How are fees shown?",
+    "Before you sign any transaction in your wallet, Kite displays the exact constituents, minimum expected outputs, routing and network fees, and total transaction count.",
+  ],
+  [
+    "Can Kite guarantee share-price parity?",
+    "No. On-chain token prices are determined by Solana liquidity venues and may diverge from traditional exchange share prices, especially outside market hours or for speculative pre-IPO tokens.",
+  ],
+] as const;
+
+function cleanAssetName(asset: MarketAsset): string {
+  return asset.name.replace(/ xStock$/i, "");
+}
+
+function formatPct(value: number | null | undefined): string {
+  if (value == null || !Number.isFinite(value)) return "—";
+  return `${value >= 0 ? "+" : ""}${value.toFixed(2)}%`;
+}
+
+function formatShortDate(value: string | null | undefined): string {
+  if (!value || !Number.isFinite(Date.parse(value))) return "";
+  return new Date(value).toLocaleDateString("en-GB", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+}
+
+function shortBasketChipLabel(name: string): string {
+  return name.replace(/^The\s+/i, "").replace(/^A\s+/i, "");
+}
+
+function KiteMark({
+  fill,
+  width = 28,
+  height = 22,
+}: {
+  fill: string;
+  width?: number;
+  height?: number;
+}) {
+  return (
+    <svg
+      width={width}
+      height={height}
+      viewBox="0 0 28 22"
+      fill="none"
+      aria-hidden="true"
+    >
+      <path
+        d="M2 6.5C7.5 1.5 16.5 1.2 25.5 4.2C20.2 6.2 15.2 7.8 9.5 8.5C6.2 8.9 3.6 8.1 2 6.5Z"
+        fill={fill}
+      />
+      <path
+        d="M5.5 11.2C11.2 8.2 19.2 8.2 26.5 10.6C21.8 12.6 16.5 13.8 11.2 13.8C8.4 13.8 6.6 12.8 5.5 11.2Z"
+        fill={fill}
+      />
+      <path
+        d="M8.5 15.2C11.8 14.4 16.2 14.8 19.5 16.5C17.2 19.4 12.8 20.8 9.2 19.6C7.6 19.1 7.1 16.8 8.5 15.2Z"
+        fill={fill}
+      />
+    </svg>
+  );
+}
+
+function PlusIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      className={className}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <line x1="12" y1="5" x2="12" y2="19" />
+      <line x1="5" y1="12" x2="19" y2="12" />
+    </svg>
+  );
+}
 
 export function Landing({
   initialSnapshot,
 }: { initialSnapshot?: MarketSnapshot | null } = {}) {
-  const { snapshot, loading } = useKite();
+  const { snapshot, loading } = useMarketSnapshot(initialSnapshot);
   const current = snapshot ?? initialSnapshot ?? null;
-  const observedAssets = (current?.assets ?? []).filter(
-    (asset) =>
-      asset.verified &&
-      !asset.tradingHalted &&
-      asset.priceUsd != null &&
-      Number.isFinite(asset.priceUsd),
-  );
-  const assets = [...observedAssets]
-    .sort((left, right) => {
-      const preferred = ["NVDA", "AAPL", "MSFT", "TSLA"];
-      const rank = (symbol: string) => {
-        const index = preferred.indexOf(symbol);
-        return index === -1 ? preferred.length : index;
-      };
-      return rank(left.underlyingSymbol) - rank(right.underlyingSymbol);
-    })
-    .slice(0, 4);
-  const featured =
-    assets.find((asset) => asset.underlyingSymbol === "NVDA") ?? assets[0];
-  const baskets = resolveAllMarketBaskets(current?.assets ?? []);
-  const basket =
-    baskets.find((item) => item.id === "sol-digital-leaders") ?? baskets[0];
-  const root = useRef<HTMLDivElement>(null);
 
-  useLandingMotion(root);
+  const observedAssets = useMemo(
+    () =>
+      (current?.assets ?? []).filter(
+        (asset) =>
+          asset.verified &&
+          !asset.tradingHalted &&
+          asset.priceUsd != null &&
+          Number.isFinite(asset.priceUsd),
+      ),
+    [current?.assets],
+  );
+
+  const featured = useMemo(() => {
+    const rank = (symbol: string) => {
+      const index = PREFERRED_HERO_SYMBOLS.indexOf(symbol);
+      return index === -1 ? PREFERRED_HERO_SYMBOLS.length : index;
+    };
+    const sorted = [...observedAssets].sort(
+      (left, right) =>
+        rank(left.underlyingSymbol) - rank(right.underlyingSymbol),
+    );
+    return (
+      sorted.find((asset) => asset.underlyingSymbol === "NVDA") ?? sorted[0]
+    );
+  }, [observedAssets]);
+
+  const baskets = useMemo(
+    () => resolveAllMarketBaskets(current?.assets ?? []),
+    [current?.assets],
+  );
+
+  const presetBaskets = useMemo(() => {
+    const available = baskets.filter((basket) => basket.assets.length > 0);
+    const source = available.length > 0 ? available : baskets;
+    const preferred = PREFERRED_BASKET_IDS.map((id) =>
+      source.find((basket) => basket.id === id),
+    ).filter((item): item is (typeof source)[number] => Boolean(item));
+    return (preferred.length > 0 ? preferred : source).slice(0, 3);
+  }, [baskets]);
+
+  const [selectedBasketIndex, setSelectedBasketIndex] = useState(0);
+  const [basketQuery, setBasketQuery] = useState("");
+  const [openFaq, setOpenFaq] = useState<Record<string, boolean>>({});
+  const [animReady, setAnimReady] = useState(false);
+  const [heroLoaded, setHeroLoaded] = useState(false);
+
+  const [featuredResearch, setFeaturedResearch] =
+    useState<StockResearch | null>(null);
+
+  const siteRef = useRef<HTMLDivElement>(null);
+
+  const activeBasket =
+    presetBaskets[selectedBasketIndex] ?? presetBaskets[0] ?? baskets[0] ?? null;
+
+  const filteredBasketAssets = useMemo(() => {
+    if (!activeBasket) return [];
+    const q = basketQuery.trim().toLowerCase();
+    const list = q
+      ? activeBasket.assets.filter(
+          ({ asset }) =>
+            asset.name.toLowerCase().includes(q) ||
+            asset.symbol.toLowerCase().includes(q) ||
+            asset.underlyingSymbol.toLowerCase().includes(q),
+        )
+      : activeBasket.assets;
+    return list.slice(0, 5);
+  }, [activeBasket, basketQuery]);
+
+  useEffect(() => {
+    if (!featured?.mint) {
+      setFeaturedResearch(null);
+      return;
+    }
+    const controller = new AbortController();
+    let active = true;
+    const cached = landingResearchCache.get(featured.mint);
+    if (cached) setFeaturedResearch(cached);
+
+    void fetchLandingResearch(featured.mint, controller.signal)
+      .then((data) => {
+        if (active && data) setFeaturedResearch(data);
+      })
+      .catch(() => {});
+
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, [featured?.mint]);
+
+  useEffect(() => {
+    const reduced =
+      typeof window !== "undefined" &&
+      window.matchMedia &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    if (!reduced) {
+      setAnimReady(true);
+    }
+
+    const frame = requestAnimationFrame(() => {
+      setHeroLoaded(true);
+    });
+
+    const targets = Array.from(
+      siteRef.current?.querySelectorAll<HTMLElement>(
+        "[data-reveal-section]",
+      ) ?? [],
+    );
+
+    if (reduced || !("IntersectionObserver" in window)) {
+      targets.forEach((el) => el.classList.add(styles.inView));
+      return () => cancelAnimationFrame(frame);
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            entry.target.classList.add(styles.inView);
+            observer.unobserve(entry.target);
+          }
+        });
+      },
+      { threshold: 0.14 },
+    );
+
+    targets.forEach((el) => observer.observe(el));
+
+    return () => {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+    };
+  }, []);
+
+  const toggleFaq = (key: string) => {
+    setOpenFaq((prev) => ({ ...prev, [key]: !prev[key] }));
+  };
+
+  const newsItems = (featuredResearch?.news ?? []).slice(0, 2);
 
   return (
-    <div className={styles.site} ref={root}>
-      <div className={styles.pageProgress} aria-hidden="true">
-        <span data-page-progress />
-      </div>
-      <LandingNavigation />
+    <div
+      ref={siteRef}
+      className={[
+        styles.site,
+        animReady ? styles.animReady : "",
+        heroLoaded ? styles.heroLoaded : "",
+      ]
+        .filter(Boolean)
+        .join(" ")}
+    >
+      {/* Header */}
+      <header className={`${styles.container} ${styles.siteHeader}`}>
+        <Link href="/" className={styles.brand} aria-label="Kite home">
+          <KiteMark fill="#042b23" />
+          <span className={styles.brandWordmark}>Kite</span>
+        </Link>
+
+        <nav className={styles.mainNav} aria-label="Primary navigation">
+          <Link href="/markets" className={styles.navLink}>
+            Markets
+          </Link>
+          <Link href="/baskets" className={styles.navLink}>
+            Baskets
+            <svg
+              className={styles.navCaret}
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.75"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <polyline points="6 9 12 15 18 9" />
+            </svg>
+          </Link>
+          <Link href="#recurring-demo" className={styles.navLink}>
+            Recurring demo
+          </Link>
+          <Link href="#self-custody" className={styles.navLink}>
+            Self-custody
+          </Link>
+        </nav>
+
+        <Link href="/app" className={styles.btnWallet}>
+          Connect wallet
+        </Link>
+      </header>
 
       <main id="main-content">
+        {/* Editorial Hero */}
         <section
-          className={styles.hero}
-          aria-labelledby="landing-title"
-          data-hero
+          className={`${styles.container} ${styles.hero}`}
+          aria-labelledby="hero-heading"
         >
-          <div className={styles.heroVisual} data-hero-frame>
-            <div className={styles.heroMedia} data-hero-media>
-              <Image
-                src="/images/landing/dollar-abstract.webp"
-                alt="Dollar engraving with geometric green lines on a forest-green background"
-                fill
-                priority
-                sizes="(max-width: 760px) 100vw, 68vw"
-                className={styles.heroImage}
-                data-hero-image
-              />
-            </div>
-            <div className={styles.heroShade} aria-hidden="true" />
-          </div>
-          <div className={[styles.container, styles.heroContent].join(" ")}>
-            <div className={styles.heroCopy}>
-              <h1 id="landing-title">
-                <span className={styles.heroLine}>
-                  <span data-hero-line>Research &amp; automate</span>
+          <div className={styles.heroCopy}>
+            <h1 id="hero-heading" className={styles.heroHeadline}>
+              <span className={styles.headlineLineWrap}>
+                <span
+                  className={`${styles.headlineLine} ${styles.headlineLine1}`}
+                >
+                  Real equities, your
                 </span>
-                <span className={styles.heroLine}>
-                  <span data-hero-line>Stocks &amp; Baskets</span>
+              </span>
+              <span className={styles.headlineLineWrap}>
+                <span
+                  className={`${styles.headlineLine} ${styles.headlineLine2}`}
+                >
+                  wallet
                 </span>
-                <span className={styles.heroLine}>
-                  <em data-hero-line>Investing</em>
-                </span>
-              </h1>
-              <p className={styles.intro} data-hero-intro>
-                Research tokenized securities. Invest in stock baskets. Explore
-                vaultless automated SIP/DCA—all in one workspace, with your
-                investments in your wallet.
-              </p>
-              <div className={styles.actions}>
-                <Link href="/app" className={styles.button}>
-                  Explore the markets{" "}
-                  <ArrowUpRight size={17} aria-hidden="true" />
-                </Link>
-                <Link href="#automate" className={styles.textLink}>
-                  Discover vaultless SIP/DCA{" "}
-                  <ArrowDown size={16} aria-hidden="true" />
-                </Link>
-              </div>
-              <div className={styles.heroStatus}>
-                <span>
-                  <span className={styles.dot} /> Mainnet stock & basket
-                  purchases
-                </span>
-                <span>Automated SIP / DCA · Devnet demo</span>
-              </div>
-              <p className={styles.heroDetail} data-hero-detail>
-                <Wallet2 size={17} strokeWidth={1.5} />
-                Your assets. In your wallet. No Kite custodial vault.
-              </p>
-            </div>
-            <Link href="#research" className={styles.heroScroll}>
-              <span>Explore the workspace</span>
-              <ArrowDown size={17} />
-            </Link>
-          </div>
-        </section>
-
-        <section
-          className={`${styles.container} ${styles.researchSection}`}
-          id="research"
-          aria-labelledby="research-title"
-        >
-          <div className={styles.research} data-scroll-lock="research">
-            <div className={`${styles.sectionCopy} ${styles.storyCopy}`}>
-              <h2 id="research-title">
-                Conviction starts
-                <br />
-                with <em>the full picture.</em>
-              </h2>
-              <p>
-                Know the business behind the ticker. Company fundamentals, price
-                history, technical indicators, news and events—together in one
-                research workspace.
-              </p>
-              <ul className={styles.checkList}>
-                <li>
-                  <Check size={16} />
-                  Token prices and underlying shares, clearly distinguished
-                </li>
-                <li>
-                  <Check size={16} />
-                  Source-backed data, with observation dates
-                </li>
-                <li>
-                  <Check size={16} />
-                  Unavailable data stays unavailable
-                </li>
-              </ul>
-              <Link href="/markets" className={styles.textLink}>
-                Find your next investment <ArrowRight size={17} />
+              </span>
+            </h1>
+            <p className={styles.heroBody}>
+              Research tokenized equities, build custom stock baskets, and
+              practice or invest from your own wallet. Mainnet spot &amp; basket
+              purchases; automated recurring investing is a separate devnet
+              test-token demo.
+            </p>
+            <div className={styles.heroActions}>
+              <Link href="/app" className={styles.btnPrimary}>
+                Explore the markets
+                <svg
+                  className={styles.btnArrow}
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.75"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <line x1="5" y1="12" x2="19" y2="12" />
+                  <polyline points="13 6 19 12 13 18" />
+                </svg>
+              </Link>
+              <Link href="/basket/builder" className={styles.btnSecondary}>
+                Build a basket
               </Link>
             </div>
-            <div className={styles.storyTrack} data-scroll-track="research">
-              <LandingResearch asset={featured} loading={loading} />
-            </div>
           </div>
-          <LandingMarket assets={assets} snapshot={current} loading={loading} />
+
+          <div className={styles.heroMedia}>
+            <Image
+              src="/images/landing/hero-editorial.jpg"
+              alt="Quiet modern architectural interior in deep forest green and warm cream tones, soft natural daylight, editorial wealth-management photography"
+              fill
+              priority
+              sizes="(max-width: 960px) 100vw, 565px"
+              className={styles.heroMediaImg}
+            />
+          </div>
         </section>
 
+        {/* 2x2 Feature Cards Grid */}
         <section
-          className={styles.basketSection}
-          id="baskets"
-          aria-labelledby="basket-title"
+          className={`${styles.container} ${styles.featuresSection}`}
+          aria-label="Platform capabilities"
         >
-          <div className={styles.container}>
-            <div data-section-sequence="allocation">
-              <div className={styles.sectionHeading} data-motion-group>
-                <div>
-                  <h2 id="basket-title">
-                    Several companies.
-                    <br />
-                    <em>One considered allocation.</em>
-                  </h2>
-                </div>
-                <p>
-                  Choose a theme or build your own basket. Review each company
-                  and its weight. The individual tokens arrive directly in your
-                  wallet.
-                </p>
-              </div>
-              <div className={styles.basketFeature}>
-                <div
-                  className={styles.allocationPanel}
-                  data-sequence-stage
-                  data-motion-panel
-                  data-motion-layout
-                >
-                  <div className={styles.panelTop}>
-                    <span className={styles.eyebrow}>
-                      INSIDE THE ALLOCATION
+          <div className={styles.featuresGrid}>
+            {/* 1. Research Card */}
+            <article className={styles.featureCard} data-reveal-section>
+              <div className={styles.researchVisual}>
+                <div className={`${styles.newsCard} ${styles.revealWidget}`}>
+                  <div className={styles.newsCardHead}>
+                    <span className={styles.newsLabel}>
+                      {featured ? `${featured.symbol} · Research` : "Research"}
                     </span>
-                    <Layers3 size={19} />
+                    <span className={styles.starRow} aria-hidden="true">
+                      {[0, 1, 2, 3, 4].map((index) => (
+                        <svg
+                          key={index}
+                          className={styles.starIcon}
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="1.75"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        >
+                          <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+                        </svg>
+                      ))}
+                    </span>
                   </div>
-                  <h3>{basket?.name ?? "Kite-curated baskets"}</h3>
-                  <p>
-                    {basket?.description ??
-                      "Explore the complete allocation before investing."}
-                  </p>
-                  {basket &&
-                  basket.assets.length > 0 &&
-                  !basket.missingSymbols.length ? (
+
+                  {newsItems.length > 0 ? (
                     <>
-                      <div
-                        className={styles.allocationBar}
-                        aria-hidden="true"
-                        data-allocation-bar
-                      >
-                        {basket.assets.map((item, index) => (
-                          <span
-                            key={item.asset.mint}
-                            style={{
-                              flex: item.weight,
-                              opacity: 1 - (index % 5) * 0.15,
-                            }}
-                          />
-                        ))}
+                      <div className={styles.newsItemTitle}>
+                        {newsItems[0].title}
                       </div>
-                      <div className={styles.allocations} data-motion-group>
-                        {basket.assets.map((item) => (
-                          <div key={item.asset.mint}>
-                            <AssetAvatar asset={item.asset} small />
-                            <span>
-                              {item.asset.name.replace(/ xStock$/i, "")}
-                              <small>{item.asset.symbol}</small>
-                            </span>
-                            <strong>{(item.weight / 100).toFixed(2)}%</strong>
+                      <p className={styles.newsItemSummary}>
+                        {[
+                          newsItems[0].publisher,
+                          formatShortDate(newsItems[0].publishedAt),
+                        ]
+                          .filter(Boolean)
+                          .join(" · ") || "Observed news source"}
+                      </p>
+                      {newsItems[1] && (
+                        <>
+                          <div className={styles.newsDivider} />
+                          <div className={styles.newsItemTitle}>
+                            {newsItems[1].title}
                           </div>
-                        ))}
-                      </div>
+                          <p className={styles.newsItemSummary}>
+                            {[
+                              newsItems[1].publisher,
+                              formatShortDate(newsItems[1].publishedAt),
+                            ]
+                              .filter(Boolean)
+                              .join(" · ") || "Observed news source"}
+                          </p>
+                        </>
+                      )}
                     </>
                   ) : (
-                    <div className={styles.emptyAllocation}>
-                      <Layers3 size={30} />
-                      <p>
-                        {loading
-                          ? "Loading constituent allocations…"
-                          : "Complete constituent data is unavailable. View the basket to check availability."}
+                    <>
+                      <div className={styles.newsItemTitle}>
+                        Overview, technicals &amp; fundamentals
+                      </div>
+                      <p className={styles.newsItemSummary}>
+                        Token prices and underlying share quotes shown
+                        separately per asset.
                       </p>
-                    </div>
+                      <div className={styles.newsDivider} />
+                      <div className={styles.newsItemTitle}>
+                        Observed events &amp; news feeds
+                      </div>
+                      <p className={styles.newsItemSummary}>
+                        {loading
+                          ? "Loading observed research feeds…"
+                          : "Dividends, splits, filings and news where upstream data exists."}
+                      </p>
+                    </>
                   )}
-                  <div className={styles.panelFoot} data-text-reveal-block>
-                    <Wallet2 size={15} />
-                    Individual tokens. Direct wallet settlement.
-                  </div>
                 </div>
-                <div
-                  className={styles.basketExplanation}
-                  data-motion-group="copy"
-                >
-                  <span className={styles.bigNumber}>2–12</span>
-                  <h3>Assets in your custom basket.</h3>
-                  <p>
-                    You choose the companies and allocation weights. Kite
-                    prepares the route and shows you the costs before you sign.
-                  </p>
-                  <Link href="/basket/builder" className={styles.button}>
-                    Build your own basket <ArrowUpRight size={17} />
-                  </Link>
-                  <small>
-                    The asset range is a builder limit. Live execution depends
-                    on the complete route.
-                  </small>
-                </div>
-              </div>
-            </div>
-            <div className={styles.basketGrid} data-motion-group="cards">
-              {baskets.slice(0, 3).map((item, index) => (
-                <Link
-                  href={`/basket/${item.id}`}
-                  className={styles.basketTile}
-                  key={item.id}
-                >
-                  <div className={styles.tileTop}>
-                    <span>
-                      0{index + 1} / {item.category ?? "CURATED"}
-                    </span>
-                    <ArrowUpRight size={19} />
-                  </div>
-                  <h3>{item.name}</h3>
-                  <p>{item.description}</p>
-                  <div className={styles.tileBottom}>
-                    <div>
-                      {item.assets.slice(0, 4).map(({ asset }) => (
-                        <AssetAvatar key={asset.mint} asset={asset} small />
-                      ))}
+
+                <div className={styles.researchSideStack}>
+                  <div
+                    className={`${styles.statPillsStack} ${styles.revealChips}`}
+                  >
+                    <div className={styles.statPill}>
+                      <span className={styles.statPillLabel}>
+                        Verified tokens
+                      </span>
+                      <span className={styles.statPillValue}>
+                        {observedAssets.length > 0
+                          ? String(observedAssets.length)
+                          : "—"}
+                      </span>
                     </div>
-                    <span>
-                      View allocation <ArrowRight size={14} />
+                    <div className={styles.statPill}>
+                      <span className={styles.statPillLabel}>
+                        {featured?.underlyingSymbol ?? "Featured"} 24h
+                      </span>
+                      <span className={styles.statPillValue}>
+                        {formatPct(featured?.change24hPct)}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div
+                    className={`${styles.badgeTrio} ${styles.revealWidget}`}
+                    aria-label="Observed issuer catalogs: PreStocks, xStocks, Backpack Securities"
+                  >
+                    <div className={styles.assetBadge} title="PreStocks">
+                      <svg
+                        width="26"
+                        height="26"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        aria-hidden="true"
+                      >
+                        <rect
+                          x="9"
+                          y="4"
+                          width="6"
+                          height="16"
+                          rx="1"
+                          fill="#fff5e5"
+                        />
+                        <rect
+                          x="6"
+                          y="18"
+                          width="12"
+                          height="2"
+                          rx="1"
+                          fill="#fff5e5"
+                        />
+                        <polygon points="12,1 9,4 15,4" fill="#fff5e5" />
+                      </svg>
+                    </div>
+                    <div className={styles.assetBadge} title="xStocks">
+                      <svg
+                        width="28"
+                        height="28"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="#fff5e5"
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                        aria-hidden="true"
+                      >
+                        <line x1="12" y1="3" x2="12" y2="21" />
+                        <line x1="3" y1="12" x2="21" y2="12" />
+                        <line x1="5.6" y1="5.6" x2="18.4" y2="18.4" />
+                        <line x1="18.4" y1="5.6" x2="5.6" y2="18.4" />
+                      </svg>
+                    </div>
+                    <div
+                      className={styles.assetBadge}
+                      title="Backpack Securities"
+                    >
+                      <svg
+                        width="26"
+                        height="26"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        aria-hidden="true"
+                      >
+                        <path
+                          d="M12 2L14.8 9.2L22 12L14.8 14.8L12 22L9.2 14.8L2 12L9.2 9.2L12 2Z"
+                          fill="#fff5e5"
+                        />
+                      </svg>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div className={styles.featureCopy}>
+                <h2 className={styles.featureTitle}>
+                  Research tokenized
+                  <br />
+                  equities in one place
+                </h2>
+                <p className={styles.featureDesc}>
+                  Overview, technicals, fundamentals, news, and events from
+                  observed sources (xStocks, PreStocks, Backpack Securities,
+                  Jupiter, Pyth, Yahoo Finance). Token prices and underlying
+                  shares are clearly distinguished; unavailable data stays
+                  unavailable.
+                </p>
+              </div>
+            </article>
+
+            {/* 2. Baskets Card (centered & balanced) */}
+            <article className={styles.featureCard} data-reveal-section>
+              <div className={styles.basketsVisual}>
+                <div
+                  className={`${styles.cardChips} ${styles.revealChips}`}
+                  role="group"
+                  aria-label="Basket presets"
+                >
+                  {presetBaskets.map((item, idx) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      className={`${styles.chip} ${
+                        selectedBasketIndex === idx ? styles.isActive : ""
+                      }`}
+                      onClick={() => setSelectedBasketIndex(idx)}
+                    >
+                      {shortBasketChipLabel(item.name)}
+                    </button>
+                  ))}
+                  <Link href="/basket/builder" className={styles.chip}>
+                    Custom
+                  </Link>
+                </div>
+
+                <div
+                  className={`${styles.basketWidget} ${styles.revealWidget}`}
+                  aria-label="Basket allocation preview"
+                >
+                  <div className={styles.basketWidgetHead}>
+                    <span className={styles.basketWidgetTitle}>
+                      {activeBasket?.name ?? "Stock basket"}
+                    </span>
+                    <span className={styles.leveragePill}>100%</span>
+                  </div>
+
+                  <div className={styles.basketBuyRow}>
+                    <label className={styles.basketSearch}>
+                      <svg
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="1.75"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        aria-hidden="true"
+                      >
+                        <circle cx="11" cy="11" r="7" />
+                        <line x1="20" y1="20" x2="16.65" y2="16.65" />
+                      </svg>
+                      <input
+                        type="search"
+                        value={basketQuery}
+                        onChange={(e) => setBasketQuery(e.target.value)}
+                        placeholder="Filter assets..."
+                        aria-label="Filter basket assets"
+                        className={styles.basketSearchInput}
+                      />
+                    </label>
+                    <Link
+                      href={
+                        activeBasket
+                          ? `/basket/${activeBasket.id}`
+                          : "/basket/builder"
+                      }
+                      className={styles.basketBuyBtn}
+                    >
+                      Review
+                    </Link>
+                  </div>
+
+                  <div className={styles.basketRows}>
+                    {filteredBasketAssets.length > 0 ? (
+                      filteredBasketAssets.map((item) => (
+                        <div
+                          key={item.asset.mint}
+                          className={`${styles.basketAssetRow} ${styles.basketAnimRow}`}
+                        >
+                          <div className={styles.basketAssetInfo}>
+                            <span className={styles.basketAssetName}>
+                              {cleanAssetName(item.asset)}
+                            </span>
+                            <span className={styles.basketAssetTicker}>
+                              {item.asset.symbol}
+                            </span>
+                          </div>
+                          <span className={styles.basketAssetPct}>
+                            {(item.weight / 100).toFixed(1)}%
+                          </span>
+                        </div>
+                      ))
+                    ) : (
+                      <div className={styles.basketEmptyRow}>
+                        {loading
+                          ? "Loading basket allocations…"
+                          : basketQuery
+                            ? "No matching constituents in this basket."
+                            : "Select a curated basket or build a 2–12 asset allocation."}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className={styles.basketSettlementRow}>
+                    <span>Settlement</span>
+                    <span className={styles.basketSettlementBadge}>
+                      Direct to your wallet
                     </span>
                   </div>
-                </Link>
-              ))}
-            </div>
-            <div className={styles.basketBottom}>
-              <p>
-                A basket is an allocation of individual assets. It is not a
-                synthetic basket token.
-              </p>
-              <Link href="/baskets" className={styles.textLink}>
-                Explore all baskets <ArrowRight size={16} />
-              </Link>
-            </div>
-          </div>
-        </section>
+                </div>
+              </div>
 
-        <section
-          className={styles.automateSection}
-          id="automate"
-          aria-labelledby="automate-title"
-          data-recurring-section
-        >
-          <div className={styles.container} data-recurring-stage>
-            <div className={styles.automateHeading}>
-              <p className={styles.eyebrow}>VAULTLESS AUTOMATED INVESTING</p>
-              <span className={styles.demoBadge}>DEVNET TEST-TOKEN DEMO</span>
-            </div>
-            <div className={styles.automateGrid} data-scroll-lock="recurring">
-              <div className={`${styles.sectionCopy} ${styles.storyCopy}`}>
-                <h2 id="automate-title">
-                  Build a routine.
+              <div className={styles.featureCopy}>
+                <h2 className={styles.featureTitle}>
+                  Curated &amp; custom
                   <br />
-                  <em>Keep the control.</em>
+                  stock baskets
                 </h2>
-                <p>
-                  A systematic investment plan (SIP) puts dollar-cost averaging
-                  (DCA) on a schedule. Choose an amount and cadence, authorize a
-                  bounded plan, and let due test-token installments run.
+                <p className={styles.featureDesc}>
+                  Invest in curated or custom stock baskets of 2–12 assets with
+                  allocations totaling 100%. Outputs settle directly to your
+                  wallet with no Kite custodial vault (baskets are allocation
+                  definitions, not synthetic tokens).
                 </p>
-                <p className={styles.automateLead}>
-                  Your funds stay in your wallet until an installment is due. No
-                  upfront deposit into a Kite vault.
-                </p>
-                <ul className={styles.checkList}>
-                  <li>
-                    <Check size={16} />
-                    You set the amount, allocation and duration
-                  </li>
-                  <li>
-                    <Check size={16} />
-                    Daily, weekly, biweekly or every 30 days
-                  </li>
-                  <li>
-                    <Check size={16} />
-                    Bounded spending authority. Close your plan in Kite.
-                  </li>
-                </ul>
-                <Link href="/sip#new-plan" className={styles.limeButton}>
-                  Try the recurring demo <ArrowUpRight size={17} />
+                <Link href="/basket/builder" className={styles.featureLink}>
+                  Build a basket
                 </Link>
-                <p className={styles.networkNote}>
-                  Wallet recurring uses devnet test KUSD and test stock outputs.
-                  Mainnet recurring investing is not yet available.
-                </p>
               </div>
-              <div className={styles.storyTrack} data-scroll-track="recurring">
-                <LandingRecurring />
-              </div>
-            </div>
-          </div>
-        </section>
+            </article>
 
-        <section
-          className={`${styles.container} ${styles.howSection}`}
-          id="how-it-works"
-          aria-labelledby="how-title"
-        >
-          <div data-section-sequence="ownership">
-            <div className={styles.sectionHeading} data-motion-group>
-              <div>
-                <p className={styles.eyebrow}>THE OWNERSHIP IS YOURS</p>
-                <h2 id="how-title">
-                  A clearer path
-                  <br />
-                  from research to <em>investing.</em>
-                </h2>
-              </div>
-              <Link href="/app" className={styles.textLink}>
-                Take a look inside Kite <ArrowUpRight size={17} />
-              </Link>
-            </div>
-            <div
-              className={styles.steps}
-              data-motion-group
-              data-sequence-owned
-              data-sequence-stage
+            {/* 3. Vaultless Recurring Demo Card (Visual Workflow Diagram) */}
+            <article
+              id="recurring-demo"
+              className={styles.featureCard}
+              data-reveal-section
             >
-              {[
-                {
-                  icon: BookOpen,
-                  title: "Understand what you buy",
-                  text: "Research the company, check the issuer and compare the token with its underlying share.",
-                },
-                {
-                  icon: ShieldCheck,
-                  title: "Review. Then authorize.",
-                  text: "See funding, minimum outputs, fees and transaction count. Your wallet approves the purchase.",
-                },
-                {
-                  icon: Wallet2,
-                  title: "Keep your assets close",
-                  text: "Tokens settle to your wallet. Track balances, available market values and your locally recorded orders.",
-                },
-              ].map(({ icon: Icon, title, text }, index) => (
-                <article key={title}>
-                  <div>
-                    <Icon size={27} strokeWidth={1.4} />
-                    <span>0{index + 1}</span>
+              <div className={styles.workflowVisual}>
+                <div className={`${styles.workflowChips} ${styles.revealChips}`}>
+                  <span className={styles.chip}>Solana devnet</span>
+                  <span className={styles.chip}>Test KUSD</span>
+                </div>
+
+                <div
+                  className={`${styles.workflowDiagram} ${styles.revealWidget}`}
+                  aria-label="Vaultless recurring workflow diagram"
+                >
+                  <div className={styles.wfStepCard}>
+                    <div className={styles.wfStepLeft}>
+                      <span className={styles.wfStepNum}>01</span>
+                      <div>
+                        <div className={styles.wfStepTitle}>Your wallet</div>
+                        <div className={styles.wfStepSub}>
+                          Test KUSD stays in your wallet
+                        </div>
+                      </div>
+                    </div>
                   </div>
-                  <h3>{title}</h3>
-                  <p>{text}</p>
-                </article>
-              ))}
-            </div>
-          </div>
-          <div className={styles.paperCallout} data-motion-panel>
-            <div>
-              <span className={styles.paperIcon}>
-                <Layers3 size={25} />
-              </span>
-              <div>
-                <h3>Your first investment can be a practice run.</h3>
-                <p>
-                  Start with $10,000 in virtual cash. Learn the workspace before
-                  using real funds.
-                </p>
+
+                  <div className={styles.wfConnectorV} aria-hidden="true" />
+
+                  <div className={styles.wfStepCard}>
+                    <div className={styles.wfStepLeft}>
+                      <span className={styles.wfStepNum}>02</span>
+                      <div>
+                        <div className={styles.wfStepTitle}>Bounded plan</div>
+                        <div className={styles.wfStepSub}>
+                          100 KUSD / week · 12 weeks · 1,200 test KUSD limit
+                        </div>
+                      </div>
+                    </div>
+                    <span className={styles.wfGuardPill}>Kite Guard</span>
+                  </div>
+
+                  <svg
+                    className={styles.wfBranchSvg}
+                    viewBox="0 0 340 22"
+                    fill="none"
+                    aria-hidden="true"
+                  >
+                    <path
+                      d="M170 0 V11 M56 11 H284 M56 11 V22 M170 11 V22 M284 11 V22"
+                      stroke="#042b23"
+                      strokeOpacity="0.35"
+                      strokeWidth="1.5"
+                    />
+                  </svg>
+
+                  <div className={styles.wfOutputsGrid}>
+                    <div className={styles.wfOutputCard}>
+                      <div className={styles.wfOutputTicker}>Test AAPL</div>
+                      <div className={styles.wfOutputLabel}>Wallet output</div>
+                    </div>
+                    <div className={styles.wfOutputCard}>
+                      <div className={styles.wfOutputTicker}>Test NVDA</div>
+                      <div className={styles.wfOutputLabel}>Wallet output</div>
+                    </div>
+                    <div className={styles.wfOutputCard}>
+                      <div className={styles.wfOutputTicker}>Test TSLA</div>
+                      <div className={styles.wfOutputLabel}>Wallet output</div>
+                    </div>
+                  </div>
+                </div>
               </div>
-            </div>
-            <Link href="/app" className={styles.textLink}>
-              Explore paper mode <ArrowUpRight size={17} />
-            </Link>
+
+              <div className={styles.featureCopy}>
+                <h2 className={styles.featureTitle}>
+                  Vaultless recurring
+                  <br />
+                  demo (devnet)
+                </h2>
+                <p className={styles.featureDesc}>
+                  Automated recurring investing (vaultless SIP/DCA), clearly
+                  labeled as a separate Solana devnet test-token demo using test
+                  KUSD and test stock outputs, while live spot and basket
+                  purchases are on Solana mainnet. Funds stay in your wallet
+                  until a scheduled installment is due.
+                </p>
+                <Link href="/sip#new-plan" className={styles.featureLink}>
+                  Try recurring demo
+                </Link>
+              </div>
+            </article>
+
+            {/* 4. Self-Custody & Paper Mode Card */}
+            <article
+              id="self-custody"
+              className={styles.featureCard}
+              data-reveal-section
+            >
+              <div className={`${styles.custodyVisual} ${styles.revealWidget}`}>
+                <div
+                  className={styles.custodyFlow}
+                  aria-label="Self-custody transaction flow"
+                >
+                  <div className={styles.custodyStep}>
+                    <span className={styles.custodyNum}>1</span>
+                    <span className={styles.custodyText}>
+                      Review constituents, minimum outputs, fees &amp; tx count
+                    </span>
+                  </div>
+                  <div className={styles.custodyStep}>
+                    <span className={styles.custodyNum}>2</span>
+                    <span className={styles.custodyText}>
+                      Sign directly in your own wallet, no Kite custodial vault
+                    </span>
+                  </div>
+                  <div className={styles.custodyStep}>
+                    <span className={styles.custodyNum}>3</span>
+                    <span className={styles.custodyText}>
+                      Tokens settle directly to your wallet
+                    </span>
+                  </div>
+                </div>
+
+                <div className={styles.paperBanner}>
+                  <div>
+                    <div className={styles.paperBannerTitle}>Paper mode</div>
+                    <div className={styles.paperBannerSub}>
+                      Practice before connecting · No seeded holdings
+                    </div>
+                  </div>
+                  <div className={styles.paperBannerCash}>$10,000.00</div>
+                </div>
+              </div>
+
+              <div className={styles.featureCopy}>
+                <h2 className={styles.featureTitle}>
+                  How self-custody &amp;
+                  <br />
+                  paper mode work
+                </h2>
+                <p className={styles.featureDesc}>
+                  Review constituents, minimum outputs, fees, and transaction
+                  count before signing with your wallet. Practice in Paper mode
+                  ($10,000 virtual cash, no seeded holdings) before connecting a
+                  wallet.
+                </p>
+                <Link href="#faq" className={styles.featureLink}>
+                  Read the FAQ
+                </Link>
+              </div>
+            </article>
           </div>
         </section>
-        <LandingSources />
+
+        {/* FAQ Section */}
         <section
-          className={`${styles.container} ${styles.faq}`}
-          aria-labelledby="faq-title"
+          id="faq"
+          className={`${styles.container} ${styles.faqSection}`}
+          aria-labelledby="faq-heading"
+          data-reveal-section
         >
-          <div data-motion-group="copy">
-            <p className={styles.eyebrow}>A FEW THINGS TO KNOW</p>
-            <h2 id="faq-title">
-              Clarity comes
-              <br />
-              <em>before capital.</em>
-            </h2>
-            <p>
-              Understand the product, the networks and the risks before your
-              first investment.
-            </p>
-          </div>
-          <div
-            className={styles.questions}
-            data-motion-group
-            data-motion-layout
-          >
-            {questions.map(([question, answer]) => (
-              <details key={question}>
-                <summary>
-                  {question}
-                  <ChevronDown size={18} aria-hidden="true" />
-                </summary>
-                <p>{answer}</p>
-              </details>
-            ))}
+          <h2 id="faq-heading" className={styles.faqHeading}>
+            Frequently asked questions
+          </h2>
+          <div className={styles.faqColumns}>
+            <div className={styles.faqColLeft}>
+              {FAQ_LEFT.map(([question, answer]) => {
+                const isOpen = Boolean(openFaq[question]);
+                return (
+                  <div
+                    key={question}
+                    className={`${styles.faqItem} ${isOpen ? styles.isOpen : ""}`}
+                  >
+                    <button
+                      type="button"
+                      className={styles.faqTrigger}
+                      aria-expanded={isOpen}
+                      onClick={() => toggleFaq(question)}
+                    >
+                      <span>{question}</span>
+                      <PlusIcon className={styles.faqPlus} />
+                    </button>
+                    <div className={styles.faqAnswer}>
+                      <div className={styles.faqAnswerInner}>
+                        <p className={styles.faqAnswerText}>{answer}</p>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className={styles.faqColRight}>
+              {FAQ_RIGHT.map(([question, answer]) => {
+                const isOpen = Boolean(openFaq[question]);
+                return (
+                  <div
+                    key={question}
+                    className={`${styles.faqItem} ${isOpen ? styles.isOpen : ""}`}
+                  >
+                    <button
+                      type="button"
+                      className={styles.faqTrigger}
+                      aria-expanded={isOpen}
+                      onClick={() => toggleFaq(question)}
+                    >
+                      <span>{question}</span>
+                      <PlusIcon className={styles.faqPlus} />
+                    </button>
+                    <div className={styles.faqAnswer}>
+                      <div className={styles.faqAnswerInner}>
+                        <p className={styles.faqAnswerText}>{answer}</p>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
           </div>
         </section>
       </main>
-      <footer className={styles.footer} aria-label="Kite">
+
+      {/* Atmospheric Photographic CTA Band */}
+      <section className={styles.footerCtaBand} aria-label="Explore Kite">
+        <Image
+          src="/images/landing/footer-forest.jpg"
+          alt="Atmospheric deep forest landscape in soft morning mist, editorial photography"
+          fill
+          sizes="100vw"
+          className={styles.footerCtaBg}
+        />
+        <div className={styles.footerCtaScrim} aria-hidden="true" />
+        <div className={styles.footerCtaContent}>
+          <h2 className={styles.footerCtaHeading}>
+            A better-informed next move. Starts here.
+          </h2>
+          <Link href="/app" className={styles.footerCtaBtn}>
+            Explore Kite
+            <svg
+              width="15"
+              height="15"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.75"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <line x1="5" y1="12" x2="19" y2="12" />
+              <polyline points="13 6 19 12 13 18" />
+            </svg>
+          </Link>
+        </div>
+      </section>
+
+      {/* Footer */}
+      <footer className={styles.siteFooter} aria-label="Kite">
         <div className={styles.container}>
-          <div className={styles.footerCta}>
-            <div>
-              <h2>
-                A better-informed next move.
-                <br />
-                <em>Starts here.</em>
-              </h2>
-              <p>Research freely. Practice first. Invest from your wallet.</p>
+          <div className={styles.footerGrid}>
+            <div className={styles.footerBrandCol}>
+              <Link href="/" className={styles.footerBrand} aria-label="Kite">
+                <KiteMark fill="#d7e8df" width={34} height={26} />
+                <span className={styles.brandWordmark}>Kite</span>
+              </Link>
+              <div className={styles.footerBrandRule} />
+              <p className={styles.footerTagline}>Real equities, your wallet.</p>
             </div>
-            <Link href="/app" className={styles.limeButton}>
-              Open Kite <ArrowUpRight size={18} aria-hidden="true" />
-            </Link>
-          </div>
-          <div className={styles.footerTop}>
-            <div>
-              <Brand />
-              <p>
-                Tokenized securities.
-                <br />
-                Your wallet. A considered approach.
-              </p>
-            </div>
-            <nav aria-label="Kite product">
-              <Link href="/markets">Markets</Link>
-              <Link href="/baskets">Baskets</Link>
-              <Link href="/sip">Recurring demo</Link>
-              <Link href="/portfolio">Portfolio</Link>
+
+            <nav aria-label="Kite navigation">
+              <ul className={styles.footerLinks}>
+                <li>
+                  <Link href="/markets">Markets</Link>
+                </li>
+                <li>
+                  <Link href="/baskets">Baskets</Link>
+                </li>
+                <li>
+                  <Link href="/sip">Recurring demo</Link>
+                </li>
+                <li>
+                  <Link href="/portfolio">Portfolio</Link>
+                </li>
+              </ul>
             </nav>
-            <div className={styles.footerSocial}>
-              <SocialLinks />
-            </div>
-          </div>
-          <div className={styles.footerBottom}>
-            <p>
-              Kite is a self-custody interface. Issuer eligibility and trading
-              restrictions apply. Investments carry issuer, market, network and
-              execution risk.
-            </p>
-            <nav aria-label="Legal and data controls">
-              <Link href="/terms">Terms</Link>
-              <Link href="/privacy">Privacy</Link>
-              <Link href="/settings">Data controls</Link>
-              <PrivacyChoicesButton />
+
+            <nav aria-label="Legal navigation">
+              <ul className={styles.footerLinks}>
+                <li>
+                  <Link href="/terms">Terms</Link>
+                </li>
+                <li>
+                  <Link href="/privacy">Privacy</Link>
+                </li>
+                <li>
+                  <Link href="/settings">Data controls</Link>
+                </li>
+                <li>
+                  <PrivacyChoicesButton className={styles.footerPrivacyBtn} />
+                </li>
+              </ul>
             </nav>
+
+            <div className={styles.footerLegalWrap}>
+              <div className={styles.footerLegalRule} />
+              <div className={styles.footerLegal}>
+                <p>
+                  Kite is an interface for tokenized equities on Solana. It is
+                  not an exchange, broker, custodian, or investment advisor.
+                  Token prices may differ from exchange share prices, and
+                  pre-IPO tokens are speculative.
+                </p>
+                <p>
+                  Recurring investing is a vaultless devnet demo using test KUSD
+                  and test stock outputs. Live spot and basket purchases settle
+                  on Solana mainnet to your wallet. Always do your own research
+                  and review every transaction before signing.
+                </p>
+              </div>
+            </div>
           </div>
         </div>
       </footer>
