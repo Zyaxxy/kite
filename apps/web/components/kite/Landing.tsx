@@ -7,8 +7,8 @@ import {
   resolveAllMarketBaskets,
   type MarketAsset,
   type MarketSnapshot,
-  type StockResearch,
-} from "@kite/sdk";
+} from "@kite/sdk/markets";
+import type { StockResearch } from "@kite/sdk/research";
 import { useMarketSnapshot } from "./useMarketSnapshot";
 import { PrivacyChoicesButton } from "./PrivacyChoices";
 import styles from "./Landing.module.css";

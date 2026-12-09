@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import type { MarketSnapshot } from "@kite/sdk";
+import type { MarketSnapshot } from "@kite/sdk/markets";
 
 const MARKET_STORAGE_KEY = "kite.market.mainnet.v1";
 const REFRESH_INTERVAL_MS = 60_000;

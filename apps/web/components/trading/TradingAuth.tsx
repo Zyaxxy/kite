@@ -3,7 +3,7 @@
 import { createContext, useCallback, useContext, type ReactNode } from "react";
 import { useWallet } from "@solana/wallet-adapter-react";
 import { VersionedTransaction } from "@solana/web3.js";
-import { advertisedSigningVersions } from "@kite/sdk";
+import { advertisedSigningVersions } from "@kite/sdk/wallet-capabilities";
 
 type Chain = "solana:mainnet" | "solana:devnet";
 export interface PrivySession {

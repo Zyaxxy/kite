@@ -20,7 +20,77 @@
     "buffer": "^6.0.3",
     "typescript": "^5.7.3"
   },
-  "module": "src/index.ts",
   "react-native": "src/index.native.ts",
-  "sideEffects": false
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "react-native": {
+        "types": "./dist/index.native.d.ts",
+        "default": "./src/index.native.ts"
+      },
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./markets": {
+      "types": "./dist/markets.d.ts",
+      "default": "./dist/markets.js"
+    },
+    "./paper": {
+      "types": "./dist/paper.d.ts",
+      "default": "./dist/paper.js"
+    },
+    "./trading": {
+      "types": "./dist/trading.d.ts",
+      "default": "./dist/trading.js"
+    },
+    "./research": {
+      "types": "./dist/research.d.ts",
+      "default": "./dist/research.js"
+    },
+    "./research-client": {
+      "types": "./dist/research-client.d.ts",
+      "default": "./dist/research-client.js"
+    },
+    "./client": {
+      "types": "./dist/client/kite-client.d.ts",
+      "default": "./dist/client/kite-client.js"
+    },
+    "./state": {
+      "types": "./dist/state/kite-core.d.ts",
+      "default": "./dist/state/kite-core.js"
+    },
+    "./market-pulse": {
+      "types": "./dist/market-pulse.d.ts",
+      "default": "./dist/market-pulse.js"
+    },
+    "./rebalance": {
+      "types": "./dist/rebalance.d.ts",
+      "default": "./dist/rebalance.js"
+    },
+    "./backpack": {
+      "types": "./dist/backpack.d.ts",
+      "default": "./dist/backpack.js"
+    },
+    "./coingecko-rwa": {
+      "types": "./dist/coingecko-rwa.d.ts",
+      "default": "./dist/coingecko-rwa.js"
+    },
+    "./wallet-capabilities": {
+      "types": "./dist/wallet-capabilities.d.ts",
+      "default": "./dist/wallet-capabilities.js"
+    },
+    "./creator": {
+      "types": "./dist/creator.d.ts",
+      "default": "./dist/creator.js"
+    },
+    "./portfolio": {
+      "types": "./dist/portfolio/cache.d.ts",
+      "default": "./dist/portfolio/cache.js"
+    },
+    "./basket/*": {
+      "types": "./dist/basket/*.d.ts",
+      "default": "./dist/basket/*.js"
+    },
+    "./package.json": "./package.json"
+  }
 }
