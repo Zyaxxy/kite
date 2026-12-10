@@ -18,7 +18,7 @@ import {
   decodeGuardPolicy,
 } from "../dist/index.js";
 
-test("drip guard computes 1e9 scaled share amounts and 0.1% multiplier tolerance", () => {
+test("KiteDCA guard computes 1e9 scaled share amounts and 0.1% multiplier tolerance", () => {
   const multiplierE9 = floatMultiplierToE9(1.0125);
   assert.equal(multiplierE9, 1_012_500_000n);
   assert.equal(formatMultiplierE9(multiplierE9), "1.0125");
@@ -30,7 +30,7 @@ test("drip guard computes 1e9 scaled share amounts and 0.1% multiplier tolerance
   assert.equal(verifyMultiplierTolerance(1_002_000_000n, 1_000_000_000n), false);
 });
 
-test("drip guard pauses around the 00:30 UTC post-ex-date multiplier flip", () => {
+test("KiteDCA guard pauses around the 00:30 UTC post-ex-date multiplier flip", () => {
   const flipIso = computePostExDateFlipUtc("2026-11-06");
   assert.equal(flipIso, "2026-11-07T00:30:00.000Z");
 
@@ -67,7 +67,7 @@ test("drip guard pauses around the 00:30 UTC post-ex-date multiplier flip", () =
   assert.equal(paused.status, "paused_corporate_action");
 });
 
-test("drip guard defers weekend spikes and enforces 80% hysteresis on recovery", () => {
+test("KiteDCA guard defers weekend spikes and enforces 80% hysteresis on recovery", () => {
   const nowSec = 1_794_000_000;
   const fairPrice = evaluateFairPriceWaterfall({
     pyth: { priceUsd: 100, confidenceUsd: 0.1, publishTimeSeconds: nowSec - 60 },
@@ -114,7 +114,7 @@ test("drip guard defers weekend spikes and enforces 80% hysteresis on recovery",
   assert.equal(cleared.status, "clear");
 });
 
-test("drip guard fails closed on stale Pyth with no fallback", () => {
+test("Kite DCA guard fails closed on stale Pyth with no fallback", () => {
   const stale = evaluateFairPriceWaterfall({
     pyth: {
       priceUsd: 150,

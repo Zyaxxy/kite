@@ -96,12 +96,18 @@ export function ActualPortfolio() {
           </div>
         </div>
         <button
+          type="button"
           className="btn secondary small"
+          aria-label="Refresh balances"
+          title="Refresh balances"
           disabled={loading}
           onClick={refresh}
         >
-          <RefreshCw size={14} aria-hidden="true" />
-          {loading ? "Updating…" : "Refresh balances"}
+          <RefreshCw
+            size={14}
+            className={loading ? "spin" : ""}
+            aria-hidden="true"
+          />
         </button>
       </div>
       {loading && !portfolio && (

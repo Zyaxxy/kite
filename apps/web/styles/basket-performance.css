@@ -23,15 +23,15 @@
 }
 
 .basket-growth-pill.up {
-  background: rgba(16, 185, 129, 0.12);
-  color: #10b981;
-  border: 1px solid rgba(16, 185, 129, 0.25);
+  background: color-mix(in srgb, var(--up) 12%, transparent);
+  color: var(--up);
+  border: 1px solid color-mix(in srgb, var(--up) 25%, transparent);
 }
 
 .basket-growth-pill.down {
-  background: rgba(244, 63, 94, 0.12);
-  color: var(--down, #f43f5e);
-  border: 1px solid rgba(244, 63, 94, 0.25);
+  background: color-mix(in srgb, var(--down) 12%, transparent);
+  color: var(--down);
+  border: 1px solid color-mix(in srgb, var(--down) 25%, transparent);
 }
 
 .basket-growth-pill.neutral {
@@ -50,12 +50,12 @@
 }
 
 .basket-growth-pnl .up {
-  color: #10b981;
+  color: var(--up);
   font-weight: 600;
 }
 
 .basket-growth-pnl .down {
-  color: var(--down, #f43f5e);
+  color: var(--down);
   font-weight: 600;
 }
 
@@ -91,7 +91,7 @@
   padding: 24px;
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: 16px;
+  border-radius: var(--radius-panel);
   position: relative;
   display: flex;
   flex-direction: column;
@@ -124,15 +124,15 @@
 }
 
 .perf-status-badge.live {
-  background: rgba(16, 185, 129, 0.12);
-  color: #10b981;
-  border: 1px solid rgba(16, 185, 129, 0.25);
+  background: color-mix(in srgb, var(--up) 12%, transparent);
+  color: var(--up);
+  border: 1px solid color-mix(in srgb, var(--up) 25%, transparent);
 }
 
 .perf-status-badge.partial {
-  background: rgba(245, 158, 11, 0.12);
-  color: #f59e0b;
-  border: 1px solid rgba(245, 158, 11, 0.25);
+  background: color-mix(in srgb, var(--warn) 12%, transparent);
+  color: var(--warn);
+  border: 1px solid color-mix(in srgb, var(--warn) 28%, transparent);
 }
 
 .perf-subhead {
@@ -229,11 +229,11 @@
 }
 
 .perf-return-badge.up {
-  color: #10b981;
+  color: var(--up);
 }
 
 .perf-return-badge.down {
-  color: var(--down, #f43f5e);
+  color: var(--down);
 }
 
 .perf-period-label {
@@ -253,11 +253,11 @@
 }
 
 .perf-pnl-summary .up {
-  color: #10b981;
+  color: var(--up);
 }
 
 .perf-pnl-summary .down {
-  color: var(--down, #f43f5e);
+  color: var(--down);
 }
 
 .perf-new-total {
@@ -336,9 +336,9 @@
 
 /* Performance Chart */
 .perf-chart-container {
-  background: var(--raised);
+  background: var(--paper, var(--raised));
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: var(--radius-panel);
   padding: 14px 16px 10px;
   overflow: hidden;
 }
@@ -381,12 +381,12 @@
 }
 
 .perf-tooltip-right .up {
-  color: #10b981;
+  color: var(--up);
   font-weight: 600;
 }
 
 .perf-tooltip-right .down {
-  color: var(--down, #f43f5e);
+  color: var(--down);
   font-weight: 600;
 }
 
@@ -493,13 +493,13 @@
 }
 
 .perf-driver-pill.top {
-  background: rgba(16, 185, 129, 0.15);
-  color: #10b981;
+  background: color-mix(in srgb, var(--up) 15%, transparent);
+  color: var(--up);
 }
 
 .perf-driver-pill.drag {
-  background: rgba(244, 63, 94, 0.15);
-  color: var(--down, #f43f5e);
+  background: color-mix(in srgb, var(--down) 15%, transparent);
+  color: var(--down);
 }
 
 .perf-weight-pill {

@@ -73,7 +73,7 @@ export interface RecurringInvestmentPlan {
   schedule: RecurringInvestmentSchedule;
   permission: RecurringInvestmentPermissionWindow;
   slippageBps: number;
-  /** Optional Drip fair-price premium cap in basis points (e.g. 300 = 3%). */
+  /** Optional KiteDCA fair-price premium cap in basis points (e.g. 300 = 3%). */
   maxPremiumBps?: number;
   status: "draft" | "active" | "paused" | "revoked" | "completed";
   createdAt: number;

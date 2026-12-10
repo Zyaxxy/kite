@@ -29,7 +29,6 @@ export function AssetAvatar({
       [
         "xstocks-metadata.backed.fi",
         "prestocks.com",
-        "backpack.exchange",
       ].includes(url.hostname);
   } catch {
     /* Local logos are already compressed; remote logos use the allowed optimizer. */

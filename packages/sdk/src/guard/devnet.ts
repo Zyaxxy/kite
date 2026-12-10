@@ -74,7 +74,7 @@ import {
   findGuardPolicyPda,
   validatePlanTerms,
 } from "./client";
-import { floatMultiplierToE9, MAX_GUARD_PREMIUM_BPS } from "./drip-guard";
+import { floatMultiplierToE9, MAX_GUARD_PREMIUM_BPS } from "./kite-dca-guard";
 
 export const DEVNET_RAYDIUM_CPMM_PROGRAM = new PublicKey(
   "DRaycpLY18LhpbydsBWbVJtxpNv9oXPgjRSfpF2bWpYb",

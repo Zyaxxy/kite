@@ -12,7 +12,7 @@ The landing page at `/` and `/landing` presents tokenized stock research, basket
 
 The page keeps Kite's forest/cream/lime identity. Local Manrope is paired with a Georgia italic display accent. Corners and shadows are restrained; financial values use tabular numbers.
 
-The latest revision uses the user's `DollarAbstract.png` as the hero artwork. Its currency engraving and green geometry are composed beside the headline on desktop and beneath it on phones. `wallstreet.png` is a Wall Street film poster with a tagline and production credits; it informs the editorial direction but is not placed in the landing page. The latest contextual 21st search was blocked by workspace data-egress review, so this revision uses Kite's existing primitives without uploading repository context or installing component code.
+The latest revision uses the user's `DollarAbstract.png` as the hero artwork. Its currency engraving and green geometry are composed beside the headline on desktop and beneath it on phones. `wallstreet.png` was a Wall Street film poster with a tagline and production credits; it informed the editorial direction but was never placed in the landing page, and the unreferenced file was removed from the repository. The latest contextual 21st search was blocked by workspace data-egress review, so this revision uses Kite's existing primitives without uploading repository context or installing component code.
 
 ## Product and data behavior
 

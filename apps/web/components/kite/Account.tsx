@@ -55,7 +55,6 @@ export function Portfolio() {
   return (
     <>
       <PageIntro
-        eyebrow="Your collection"
         title="Everything you hold. In view."
         description={
           mode === "paper"
@@ -284,7 +283,6 @@ export function Activity({ embedded = false }: { embedded?: boolean }) {
     <>
       {!embedded && (
         <PageIntro
-          eyebrow="Every step, recorded"
           title="Your activity."
           description="A clear record of the investments you have made."
         />
@@ -463,7 +461,6 @@ export function Plans() {
     <>
       <header className={planStyles.intro}>
         <div>
-          <p className="eyebrow">RECURRING INVESTMENTS</p>
           <h1>Make investing a habit.</h1>
           <p>
             A little, at your own pace. Choose what to invest in and give it a
@@ -523,7 +520,6 @@ export function Plans() {
               <span className={planStyles.guideIcon}>
                 <Repeat2 size={24} />
               </span>
-              <p className="eyebrow">A SIMPLE ROUTINE</p>
               <h2>
                 Your plan.
                 <br />
@@ -738,7 +734,6 @@ export function Settings() {
   return (
     <>
       <PageIntro
-        eyebrow="Built around you"
         title="Your space. Your rules."
         description="Manage your account, trading mode and data sources."
       />

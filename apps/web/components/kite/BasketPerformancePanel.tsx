@@ -173,9 +173,6 @@ export function BasketPerformancePanel({
       <div className="perf-header">
         <div className="perf-title-row">
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-            <span className="eyebrow" style={{ margin: 0 }}>
-              Performance Engine
-            </span>
             {performance.status === "partial" && (
               <span className="perf-status-badge partial" title="Some constituents lack price observations">
                 Partial Data
@@ -265,9 +262,6 @@ export function BasketPerformancePanel({
 
         {/* Investment Amount Controls */}
         <div className="perf-investment-controls">
-          <span className="eyebrow" style={{ fontSize: 10 }}>
-            Simulate Investment
-          </span>
           <div className="perf-preset-buttons">
             {PRESET_AMOUNTS.map((amt) => (
               <button
@@ -319,11 +313,13 @@ export function BasketPerformancePanel({
                 <linearGradient id={`grad-${gradientId}`} x1="0" y1="0" x2="0" y2="1">
                   <stop
                     offset="0%"
-                    stopColor={isPositive ? "rgba(16, 185, 129, 0.35)" : "rgba(244, 63, 94, 0.35)"}
+                    stopColor={isPositive ? "var(--up)" : "var(--down)"}
+                    stopOpacity="0.28"
                   />
                   <stop
                     offset="100%"
-                    stopColor={isPositive ? "rgba(16, 185, 129, 0.0)" : "rgba(244, 63, 94, 0.0)"}
+                    stopColor={isPositive ? "var(--up)" : "var(--down)"}
+                    stopOpacity="0"
                   />
                 </linearGradient>
               </defs>
@@ -335,7 +331,7 @@ export function BasketPerformancePanel({
               <path
                 d={chartData.linePoints}
                 fill="none"
-                stroke={isPositive ? "#10b981" : "#f43f5e"}
+                stroke={isPositive ? "var(--up)" : "var(--down)"}
                 strokeWidth={2}
                 strokeLinecap="round"
                 strokeLinejoin="round"
@@ -349,7 +345,7 @@ export function BasketPerformancePanel({
                     y1={pad}
                     x2={chartData.x(selectedIdx)}
                     y2={height}
-                    stroke="rgba(255, 255, 255, 0.35)"
+                    stroke="var(--line-strong, var(--line))"
                     strokeWidth={1}
                     strokeDasharray="3 3"
                   />
@@ -357,8 +353,8 @@ export function BasketPerformancePanel({
                     cx={chartData.x(selectedIdx)}
                     cy={chartData.y(activePoint.value)}
                     r={4}
-                    fill={isPositive ? "#10b981" : "#f43f5e"}
-                    stroke="#ffffff"
+                    fill={isPositive ? "var(--up)" : "var(--down)"}
+                    stroke="var(--paper, #ffffff)"
                     strokeWidth={1.5}
                   />
                 </>
@@ -399,7 +395,7 @@ export function BasketPerformancePanel({
                   className="perf-track-progress"
                   style={{
                     width: `${Math.min(100, Math.max(10, 50 + (changePct ?? 0)))}%`,
-                    background: isPositive ? "#10b981" : "#f43f5e",
+                    background: isPositive ? "var(--up)" : "var(--down)",
                   }}
                 />
               </div>
@@ -419,9 +415,6 @@ export function BasketPerformancePanel({
       <div className="perf-attribution-section">
         <div className="flex-between" style={{ marginBottom: 10 }}>
           <h4 style={{ margin: 0, fontSize: 13, fontWeight: 600 }}>Constituent Attribution</h4>
-          <span className="eyebrow" style={{ margin: 0 }}>
-            {performance.constituents.length} Assets
-          </span>
         </div>
 
         <div className="perf-table-wrapper">

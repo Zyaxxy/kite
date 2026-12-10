@@ -97,7 +97,7 @@ function PoolSparkline({ candles }: { candles: SolanaOhlcvCandle[] }) {
         <path
           d={path.d}
           fill="none"
-          stroke={up ? "#9fe870" : "#f87171"}
+          stroke={up ? "var(--up)" : "var(--down)"}
           strokeWidth="2"
           strokeLinejoin="round"
           strokeLinecap="round"
@@ -201,7 +201,6 @@ export function RwaInsightsPanel({ asset }: { asset: MarketAsset }) {
     <section className="panel panel-pad" style={{ marginTop: 18 }}>
       <div className="flex-between" style={{ gap: 12, flexWrap: "wrap" }}>
         <div>
-          <span className="eyebrow">CoinGecko RWA &amp; Drip Guard</span>
           <h3 style={{ marginTop: 4 }}>
             Onchain liquidity, spread &amp; execution guard
           </h3>
@@ -259,7 +258,7 @@ export function RwaInsightsPanel({ asset }: { asset: MarketAsset }) {
                 <PauseCircle size={16} />
               )}
               <strong style={{ fontSize: 13 }}>
-                Drip DCA &amp; Spot Pre-Flight Guard
+                KiteDCA &amp; Spot Pre-Flight Guard
               </strong>
             </div>
             <span className={guardBadgeClass}>

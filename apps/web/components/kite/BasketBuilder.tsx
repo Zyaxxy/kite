@@ -271,7 +271,6 @@ function BasketStudio() {
             <ArrowLeft size={15} aria-hidden="true" />
             The collection
           </Link>
-          <p className="eyebrow">Creator studio</p>
           <h1>Put your idea together.</h1>
           <p>Choose the companies. Set the balance. Make it your own.</p>
         </div>
@@ -721,7 +720,6 @@ function BasketStudio() {
           </div>
         </section>
         <aside className={styles.preview} aria-label="Your basket preview">
-          <p className="eyebrow">Your allocation</p>
           <h2>{name.trim() || "An idea, taking shape."}</h2>
           <p>
             {description.trim() || "Your selected companies will appear here."}

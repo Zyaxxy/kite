@@ -32,7 +32,7 @@ pub enum KiteGuardError {
     FundingBalanceMismatch,
     #[msg("Recurring funding and output mints must have no freeze authority.")]
     UnsupportedFreezeAuthority,
-    #[msg("Plan execution is paused by the Drip corporate-action or price guard.")]
+    #[msg("Plan execution is paused by the KiteDCA corporate-action or price guard.")]
     GuardPaused,
     #[msg("Quoted price exceeds the plan's fair-price premium cap.")]
     PriceCapExceeded,

@@ -27,7 +27,7 @@ export * from "./state/kite-core";
 export * from "./mobile-signer";
 export * from "./recurring-investing";
 export * from "./guard/client";
-export * from "./guard/drip-guard";
+export * from "./guard/kite-dca-guard";
 export * from "./wallet-capabilities";
 export * from "./creator";
 export * from "./basket/transaction-limits";

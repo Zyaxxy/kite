@@ -1,14 +1,10 @@
-import {
-  getBackpackCatalog,
-  BACKPACK_ASSETS_URL,
-  type BackpackSecurity,
-} from "./backpack";
 import { hydratePythPrices } from "./pyth-oracle";
 import { type BasketLiquidityAudit } from "./basket/liquidity-audit";
 import {
   fetchCoinGeckoSolanaRwas,
   type CoinGeckoRwaAssetType,
 } from "./coingecko-rwa";
+import type { BackpackSecurity } from "./backpack";
 
 /** Mainnet issuer catalogs and observed onchain market prices. Unknown values stay null. */
 export const MAINNET_USDC_MINT = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
@@ -888,15 +884,9 @@ export async function getMainnetCatalog(
   const metadataOptions = withDeadline(8_000);
   const warnings: string[] = [];
   const sources: string[] = [];
-  const [catalogs, backpack] = await Promise.all([
-    Promise.allSettled([
-      xstockCatalog(paginatedOptions),
-      prestockCatalog(metadataOptions),
-    ]),
-    getBackpackCatalog(metadataOptions).then(
-      (value) => ({ status: "fulfilled" as const, value }),
-      () => ({ status: "rejected" as const }),
-    ),
+  const catalogs = await Promise.allSettled([
+    xstockCatalog(paginatedOptions),
+    prestockCatalog(metadataOptions),
   ]);
   const byMint = new Map<string, MarketAsset>();
   catalogs.forEach((result, index) => {
@@ -910,35 +900,6 @@ export async function getMainnetCatalog(
         `${index === 0 ? "xStocks" : "PreStocks"} catalog could not be loaded. Retry to discover its assets.`,
       );
   });
-  if (backpack.status === "fulfilled") {
-    sources.push("Backpack securities catalog");
-    if (backpack.value.mappingsAvailable)
-      sources.push("Backpack Solana mappings");
-    warnings.push(...backpack.value.warnings);
-    for (const security of backpack.value.securities) {
-      if (
-        security.discoveryOnly ||
-        !security.solanaMint ||
-        byMint.has(security.solanaMint)
-      )
-        continue;
-      const asset = baseAsset(
-        security.solanaMint,
-        security.symbol,
-        security.name,
-        "backpack",
-        BACKPACK_ASSETS_URL,
-      );
-      asset.underlyingSymbol = security.underlyingSymbol;
-      asset.decimals = security.decimals;
-      // /securities does not publish a reliable equity/ETF classification.
-      // The mint's program, extensions and precision are checked again before trading.
-      byMint.set(asset.mint, asset);
-    }
-  } else
-    warnings.push(
-      "Backpack securities catalog could not be loaded. Retry to discover its listings.",
-    );
 
   const cgKey =
     options.coingeckoApiKey?.trim() ||
@@ -1046,18 +1007,13 @@ export async function getMainnetCatalog(
   const assets = [...byMint.values()];
   return {
     assets,
-    backpackSecurities:
-      backpack.status === "fulfilled" ? backpack.value.securities : [],
-    backpackObservedAt:
-      backpack.status === "fulfilled" ? backpack.value.observedAt : undefined,
     baskets: resolveMarketBaskets(assets, { includeAll: true }),
     asOf: new Date().toISOString(),
     network: "mainnet-beta",
     issuerCatalogVersion: ISSUER_CATALOG_VERSION,
     sources,
     status:
-      assets.length === 0 &&
-      !(backpack.status === "fulfilled" && backpack.value.securities.length)
+      assets.length === 0
         ? "unavailable"
         : warnings.length
           ? "partial"
@@ -1270,15 +1226,13 @@ export async function getMainnetMarkets(
       );
     return {
       assets,
-      backpackSecurities: catalog.backpackSecurities,
-      backpackObservedAt: catalog.backpackObservedAt,
       baskets: resolveMarketBaskets(assets, { includeAll: true }),
       asOf: new Date().toISOString(),
       network: "mainnet-beta",
       issuerCatalogVersion: catalog.issuerCatalogVersion,
       sources: [...sources],
       status:
-        assets.length === 0 && !catalog.backpackSecurities?.length
+        assets.length === 0
           ? "unavailable"
           : snapshotWarnings.length
             ? "partial"

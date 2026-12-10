@@ -12,7 +12,7 @@ import {
   evaluateFairPriceWaterfall,
   type BackedCorporateAction,
   type DripGuardEvaluation,
-} from "./guard/drip-guard";
+} from "./guard/kite-dca-guard";
 
 export const COINGECKO_PRO_BASE_URL = "https://pro-api.coingecko.com/api/v3";
 export const COINGECKO_PUBLIC_BASE_URL = "https://api.coingecko.com/api/v3";

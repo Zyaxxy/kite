@@ -16,7 +16,6 @@ import {
 const LoadingWallet = () => (
   <main className="system-screen" aria-busy="true">
     <section>
-      <p className="eyebrow">KITE</p>
       <h1>Opening your workspace.</h1>
       <p className="muted">Preparing sign-in and wallet connections.</p>
     </section>
@@ -36,22 +35,6 @@ const PrivyAuthProvider = dynamic(
   { ssr: false, loading: () => null },
 );
 
-function hasSavedPrivySession(): boolean {
-  if (typeof window === "undefined") return false;
-  if (window.location.search.includes("privy_oauth_")) return true;
-  try {
-    for (const key of ["privy:token", "privy:refresh_token", "privy:connections"]) {
-      const value = localStorage.getItem(key);
-      if (value && value !== "null" && value !== "[]" && value !== "{}") {
-        return true;
-      }
-    }
-  } catch {
-    // Ignore storage access failures.
-  }
-  return false;
-}
-
 export default function WalletProviders({
   children,
 }: {
@@ -63,21 +46,8 @@ export default function WalletProviders({
   // Modern Wallet Standard auto-discovers Phantom, Solflare, Backpack, etc.
   const wallets = useMemo(() => [], []);
 
-  const [privyEnabled, setPrivyEnabled] = useState(
-    () => Boolean(privyAppId) && hasSavedPrivySession(),
-  );
-  const [pendingLogin, setPendingLogin] = useState(false);
   const [livePrivySession, setLivePrivySession] =
     useState<PrivySession | null>(null);
-
-  const triggerPrivyLogin = useCallback(() => {
-    setPendingLogin(true);
-    setPrivyEnabled(true);
-  }, []);
-
-  const clearPendingLogin = useCallback(() => {
-    setPendingLogin(false);
-  }, []);
 
   const handleSessionChange = useCallback((next: PrivySession) => {
     setLivePrivySession((prev) => {
@@ -98,20 +68,20 @@ export default function WalletProviders({
     });
   }, []);
 
-  const deferredSession = useMemo<PrivySession>(
+  const fallbackSession = useMemo<PrivySession>(
     () => ({
       configured: Boolean(privyAppId),
-      ready: !privyAppId || !pendingLogin,
+      ready: !privyAppId,
       authenticated: false,
       walletAddress: null,
-      login: privyAppId ? triggerPrivyLogin : () => undefined,
+      login: () => undefined,
       logout: async () => undefined,
       signTransaction: null,
     }),
-    [privyAppId, pendingLogin, triggerPrivyLogin],
+    [privyAppId],
   );
 
-  const session = livePrivySession ?? deferredSession;
+  const session = livePrivySession ?? fallbackSession;
 
   return (
     <KiteProvider>
@@ -119,12 +89,10 @@ export default function WalletProviders({
         <WalletProvider wallets={wallets} autoConnect>
           <WalletModalProvider>
             <TradingAuthProvider session={session}>
-              {privyAppId && privyEnabled && (
+              {privyAppId && (
                 <PrivyAuthProvider
                   appId={privyAppId}
                   endpoint={endpoint}
-                  autoLogin={pendingLogin}
-                  onAutoLoginTriggered={clearPendingLogin}
                   onSessionChange={handleSessionChange}
                 />
               )}

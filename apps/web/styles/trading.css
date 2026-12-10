@@ -22,9 +22,9 @@
   display: flex;
   gap: 6px;
   padding: 4px;
-  background: var(--bg);
+  background: var(--paper);
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: var(--radius-control);
   margin: 18px 0;
 }
 .segmented button {
@@ -32,13 +32,13 @@
   flex: 1;
   background: transparent;
   color: var(--muted);
-  border-radius: 7px;
+  border-radius: 5px;
   padding: 8px;
   font-size: var(--text-small);
 }
 .segmented button.active {
-  background: var(--raised);
-  color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-ink);
 }
 .actual-trade-panel dl {
   display: flex;
@@ -85,7 +85,7 @@
 .actual-portfolio .stat-grid > div {
   padding: 23px;
   border: 1px solid var(--line);
-  border-radius: 17px;
+  border-radius: var(--radius-panel);
   background: var(--surface);
 }
 @media (max-width: 760px) {
@@ -199,7 +199,7 @@
   border: 1px solid var(--line);
   border-radius: 14px;
   background: var(--surface);
-  box-shadow: 0 10px 35px #0007;
+  box-shadow: var(--shadow-float);
 }
 .bottom-nav .more-links a {
   flex-direction: row;

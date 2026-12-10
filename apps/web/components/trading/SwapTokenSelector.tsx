@@ -92,6 +92,7 @@ export function TokenAvatar({
           height="40"
           alt=""
           loading="lazy"
+          decoding="async"
           referrerPolicy="no-referrer"
           onError={() => setFailed((previous) => [...previous, logo])}
         />

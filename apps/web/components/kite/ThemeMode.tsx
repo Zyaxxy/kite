@@ -21,7 +21,7 @@ interface ThemeContextValue {
 }
 const STORAGE_KEY = "kite-theme";
 const ThemeContext = createContext<ThemeContextValue>({
-  theme: "dark",
+  theme: "light",
   isReady: false,
   setTheme: () => {},
 });
@@ -43,12 +43,11 @@ function applyTheme(theme: ThemeMode) {
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
   // Keep server and first client render identical; the head script sets first-paint colors.
-  const [theme, setThemeState] = useState<ThemeMode>("dark");
+  const [theme, setThemeState] = useState<ThemeMode>("light");
   const [isReady, setIsReady] = useState(false);
   useEffect(() => {
-    const media = window.matchMedia("(prefers-color-scheme: dark)");
     const sync = () => {
-      const next = storedTheme() ?? (media.matches ? "dark" : "light");
+      const next = storedTheme() ?? "light";
       applyTheme(next);
       setThemeState(next);
     };
@@ -57,10 +56,8 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     };
     sync();
     setIsReady(true);
-    media.addEventListener("change", sync);
     window.addEventListener("storage", onStorage);
     return () => {
-      media.removeEventListener("change", sync);
       window.removeEventListener("storage", onStorage);
     };
   }, []);

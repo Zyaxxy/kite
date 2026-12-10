@@ -1,0 +1,136 @@
+.figure {
+  width: 100%;
+  max-width: 560px;
+  margin: 0;
+  shape-rendering: geometricPrecision;
+}
+
+.canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+/* Faint plotting grid, the hairline horizon the board sits on. */
+.grid {
+  fill: none;
+  stroke: #dfe9e3;
+  stroke-width: 0.7;
+}
+
+.links {
+  fill: none;
+  stroke-linecap: round;
+}
+
+.link {
+  stroke: #a3bfb3;
+  stroke-width: 1.1;
+  stroke-dasharray: 1.6 3.2;
+}
+
+.linkSolid {
+  stroke: #0b3a30;
+  stroke-width: 1.35;
+  opacity: 0;
+  transition: opacity 200ms ease;
+}
+
+.linkOn {
+  opacity: 1;
+}
+
+.tile.pending {
+  opacity: 0;
+  transform: translateY(16px);
+}
+
+.tile.ready {
+  animation: rise 620ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(var(--order, 0) * 45ms + 120ms);
+}
+
+.tileBody {
+  transition:
+    transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    filter 220ms ease;
+}
+
+.tileUp {
+  transform: translateY(-6px);
+  filter: drop-shadow(0 5px 4px rgba(4, 43, 35, 0.16));
+}
+
+.hit {
+  fill: transparent;
+  stroke: none;
+}
+
+.plate {
+  fill: #fff5e5;
+  stroke: #0b3a30;
+  stroke-width: 1.35;
+  stroke-linejoin: round;
+}
+
+.crease {
+  fill: none;
+  stroke: #87a69b;
+  stroke-width: 1.1;
+}
+
+.logo {
+  filter: saturate(0.72) contrast(0.96);
+  opacity: 0.94;
+}
+
+.hubPlate {
+  fill: #073026;
+  stroke: #76e682;
+  stroke-width: 1.35;
+  stroke-linejoin: round;
+}
+
+.hubCrease {
+  fill: none;
+  stroke: #2a6b56;
+  stroke-width: 1.1;
+}
+
+.hubInset {
+  fill: none;
+  stroke: #3d7d63;
+  stroke-width: 0.7;
+}
+
+.hubMark {
+  fill: #76e682;
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tile.pending {
+    opacity: 1;
+    transform: none;
+  }
+
+  .tile.ready {
+    animation: none;
+  }
+
+  .tileBody,
+  .linkSolid {
+    transition: none;
+  }
+}

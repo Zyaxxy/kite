@@ -62,7 +62,7 @@ export function findPlanPda(
 }
 
 /**
- * Derives the Drip GuardPolicy companion PDA for a Plan.
+ * Derives the KiteDCA GuardPolicy companion PDA for a Plan.
  */
 export function findGuardPolicyPda(
   planAddress: PublicKey | string,

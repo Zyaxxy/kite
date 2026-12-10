@@ -1,7 +1,7 @@
 /**
- * Drip Execution Guard Engine for Kite
+ * KiteDCA Execution Guard Engine for Kite
  *
- * Ports Drip's non-generic execution protections into @kite/sdk:
+ * Ports KiteDCA's non-generic execution protections into @kite/sdk:
  * 1. Corporate-action ex-date pause around the 00:30 UTC multiplier flip.
  * 2. Weekend / off-hours fair-price premium cap with 80% deferral hysteresis.
  * 3. Token-2022 scaled-ui-amount 1e9 fixed-point accounting and 0.1% tolerance checks.
@@ -289,7 +289,7 @@ export function evaluateFairPriceWaterfall(params: {
 }
 
 /**
- * Evaluate all Drip execution guards for a trade or recurring installment:
+ * Evaluate all KiteDCA execution guards for a trade or recurring installment:
  * 1. Corporate-action 00:30 UTC flip pause.
  * 2. Token-2022 scaled multiplier 0.1% tolerance check.
  * 3. Fail-closed stale/missing fair price or quote check.

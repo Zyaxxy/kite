@@ -21,7 +21,7 @@ function SessionBridge({
   onSessionChange,
 }: {
   autoLogin: boolean;
-  onAutoLoginTriggered: () => void;
+  onAutoLoginTriggered?: () => void;
   onSessionChange: (session: PrivySession) => void;
 }) {
   const { ready, authenticated, login, logout } = usePrivy();
@@ -135,10 +135,10 @@ function SessionBridge({
     }
     if (ready && !authenticated && !triggeredRef.current) {
       triggeredRef.current = true;
-      onAutoLoginTriggered();
+      onAutoLoginTriggered?.();
       loginRef.current();
     } else if (ready && authenticated) {
-      onAutoLoginTriggered();
+      onAutoLoginTriggered?.();
     }
   }, [autoLogin, ready, authenticated, onAutoLoginTriggered]);
 
@@ -155,7 +155,7 @@ export default function PrivyAuthProvider({
   appId: string;
   endpoint: string;
   autoLogin?: boolean;
-  onAutoLoginTriggered: () => void;
+  onAutoLoginTriggered?: () => void;
   onSessionChange: (session: PrivySession) => void;
 }) {
   const { theme } = useTheme();
@@ -184,8 +184,8 @@ export default function PrivyAuthProvider({
       appearance: {
         theme,
         accentColor: (theme === "light"
-          ? "#426C2F"
-          : "#D5F478") as `#${string}`,
+          ? "#042b23"
+          : "#76e682") as `#${string}`,
         walletChainType: "solana-only" as const,
       },
       loginMethods: ["email", "wallet"] as ("email" | "wallet")[],

@@ -64,7 +64,14 @@ export function MarketStatus() {
           <Info size={15} />
           Showing available live prices. Unpriced and paused assets remain in
           the catalog for reference.
-          <button onClick={() => void refresh()}>Refresh</button>
+          <button
+            type="button"
+            onClick={() => void refresh()}
+            aria-label="Refresh prices"
+            title="Refresh prices"
+          >
+            <RefreshCw size={14} aria-hidden="true" />
+          </button>
         </div>
       )}
       {!loading && !error && snapshot?.refreshing && (
@@ -96,9 +103,6 @@ export function PaperAccountCard() {
   return (
     <div className="panel account-card">
       <div className="flex-between">
-        <span className="eyebrow">
-          {mode === "paper" ? "Your paper account" : "Your actual account"}
-        </span>
         <Wallet2 size={17} className="muted" />
       </div>
       {mode === "paper" ? (
@@ -138,16 +142,9 @@ export function PaperAccountCard() {
             Mainnet · {walletAddress.slice(0, 6)}…{walletAddress.slice(-4)}
           </p>
           {walletPortfolio && (
-            <div className="balance-breakdown">
-              <div>
-                <small>USDC balance</small>
-                <strong>{walletPortfolio.usdcBalance}</strong>
-              </div>
-              <div>
-                <small>Native SOL</small>
-                <strong>{walletPortfolio.solBalance}</strong>
-              </div>
-            </div>
+            <p>
+              {Number(walletPortfolio.usdcBalance)} USDC · {Number(walletPortfolio.solBalance)} SOL
+            </p>
           )}
           {walletLoading && !walletPortfolio && (
             <p role="status">Reading your wallet balance…</p>
@@ -222,9 +219,15 @@ function DiscoverContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const requestedFilter = searchParams.get("filter") ?? "all";
-  const filter = ["all", "xstocks", "backpack", "prestocks", "saved"].includes(
-    requestedFilter,
-  )
+  const filter = [
+    "all",
+    "xstocks",
+    "ondo",
+    "commodities",
+    "etf",
+    "prestocks",
+    "saved",
+  ].includes(requestedFilter)
     ? requestedFilter
     : "all";
   const updateFilter = (next: string) => {
@@ -254,18 +257,22 @@ function DiscoverContent() {
     <div className="discover-workspace">
       <div className="discover-heading">
         <div>
-          <span className="eyebrow">Discover on Kite</span>
           <h1>Your next investment starts here.</h1>
           <p>Explore companies, follow the market, and find your next idea.</p>
         </div>
         <button
           type="button"
           className="btn secondary small"
+          aria-label="Refresh prices"
+          title="Refresh prices"
           disabled={isUpdating}
           onClick={() => void handleRefresh()}
         >
-          <RefreshCw size={14} aria-hidden="true" />
-          {isUpdating ? "Updating…" : "Refresh prices"}
+          <RefreshCw
+            size={14}
+            className={isUpdating ? "spin" : ""}
+            aria-hidden="true"
+          />
         </button>
       </div>
       <MarketStatus />
@@ -287,7 +294,6 @@ function DiscoverContent() {
             </div>
             <AssetTable
               assets={assets}
-              backpackSecurities={snapshot?.backpackSecurities}
               loading={loading}
               watchlist={watchlist}
               onWatch={toggleWatch}
@@ -674,7 +680,6 @@ export function Watchlist() {
   return (
     <>
       <PageIntro
-        eyebrow="Saved for later"
         title="Keep your ideas close."
         description="Your own collection of companies to follow. Saved on this device, with prices refreshed from mainnet markets."
       />

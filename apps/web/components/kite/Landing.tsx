@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import {
   resolveAllMarketBaskets,
   type MarketAsset,
@@ -11,6 +11,8 @@ import {
 import type { StockResearch } from "@kite/sdk/research";
 import { useMarketSnapshot } from "./useMarketSnapshot";
 import { PrivacyChoicesButton } from "./PrivacyChoices";
+import { KiteGlyph } from "./Brand";
+import { MarketHub } from "./MarketHub";
 import styles from "./Landing.module.css";
 
 const landingResearchCache = new Map<string, StockResearch>();
@@ -106,36 +108,23 @@ function shortBasketChipLabel(name: string): string {
   return name.replace(/^The\s+/i, "").replace(/^A\s+/i, "");
 }
 
-function KiteMark({
-  fill,
-  width = 28,
-  height = 22,
-}: {
-  fill: string;
-  width?: number;
-  height?: number;
-}) {
+const BASKET_CATEGORY_LABELS: Record<string, string> = {
+  technology: "Technology",
+  finance: "Financials",
+  consumer: "Consumer",
+  healthcare: "Healthcare",
+  industrials: "Industrials",
+  energy: "Energy",
+  diversified: "Diversified",
+  private: "Private markets",
+  custom: "Custom",
+};
+
+function basketCategoryLabel(category: string | undefined): string {
+  if (!category) return "Curated";
   return (
-    <svg
-      width={width}
-      height={height}
-      viewBox="0 0 28 22"
-      fill="none"
-      aria-hidden="true"
-    >
-      <path
-        d="M2 6.5C7.5 1.5 16.5 1.2 25.5 4.2C20.2 6.2 15.2 7.8 9.5 8.5C6.2 8.9 3.6 8.1 2 6.5Z"
-        fill={fill}
-      />
-      <path
-        d="M5.5 11.2C11.2 8.2 19.2 8.2 26.5 10.6C21.8 12.6 16.5 13.8 11.2 13.8C8.4 13.8 6.6 12.8 5.5 11.2Z"
-        fill={fill}
-      />
-      <path
-        d="M8.5 15.2C11.8 14.4 16.2 14.8 19.5 16.5C17.2 19.4 12.8 20.8 9.2 19.6C7.6 19.1 7.1 16.8 8.5 15.2Z"
-        fill={fill}
-      />
-    </svg>
+    BASKET_CATEGORY_LABELS[category] ??
+    category.charAt(0).toUpperCase() + category.slice(1)
   );
 }
 
@@ -228,8 +217,16 @@ export function Landing({
             asset.underlyingSymbol.toLowerCase().includes(q),
         )
       : activeBasket.assets;
-    return list.slice(0, 5);
+    return list.slice(0, 4);
   }, [activeBasket, basketQuery]);
+
+  const basketTotalAssets = activeBasket?.assets.length ?? 0;
+  const basketCountLabel =
+    basketTotalAssets === 0
+      ? "No assets available"
+      : filteredBasketAssets.length === basketTotalAssets
+        ? `${basketTotalAssets} assets`
+        : `${filteredBasketAssets.length} of ${basketTotalAssets} shown`;
 
   useEffect(() => {
     if (!featured?.mint) {
@@ -302,7 +299,7 @@ export function Landing({
     setOpenFaq((prev) => ({ ...prev, [key]: !prev[key] }));
   };
 
-  const newsItems = (featuredResearch?.news ?? []).slice(0, 2);
+  const newsItems = (featuredResearch?.news ?? []).slice(0, 3);
 
   return (
     <div
@@ -318,7 +315,7 @@ export function Landing({
       {/* Header */}
       <header className={`${styles.container} ${styles.siteHeader}`}>
         <Link href="/" className={styles.brand} aria-label="Kite home">
-          <KiteMark fill="#042b23" />
+          <KiteGlyph fill="#042b23" />
           <span className={styles.brandWordmark}>Kite</span>
         </Link>
 
@@ -342,7 +339,7 @@ export function Landing({
             </svg>
           </Link>
           <Link href="#recurring-demo" className={styles.navLink}>
-            Recurring demo
+            Recurring
           </Link>
           <Link href="#self-custody" className={styles.navLink}>
             Self-custody
@@ -366,26 +363,27 @@ export function Landing({
                 <span
                   className={`${styles.headlineLine} ${styles.headlineLine1}`}
                 >
-                  Real equities, your
+                  Auto-Invest in Securities. <br />
                 </span>
               </span>
               <span className={styles.headlineLineWrap}>
                 <span
                   className={`${styles.headlineLine} ${styles.headlineLine2}`}
                 >
-                  wallet
+                  Skip the Bad Markets.
                 </span>
               </span>
             </h1>
             <p className={styles.heroBody}>
-              Research tokenized equities, build custom stock baskets, and
-              practice or invest from your own wallet. Mainnet spot &amp; basket
-              purchases; automated recurring investing is a separate devnet
-              test-token demo.
+            Research, Trade and DCA in Commodities, Currencies and Crypto Baskets in a unified workspace. <br />
+            Automated DCA with no upfront vault deposits. <br />
+            Your funds stay in your wallet until a buy clears
+            and pauses when spreads spike or markets turn bad.<br />
+            
             </p>
             <div className={styles.heroActions}>
               <Link href="/app" className={styles.btnPrimary}>
-                Explore the markets
+                Explore the Securities
                 <svg
                   className={styles.btnArrow}
                   viewBox="0 0 24 24"
@@ -406,15 +404,8 @@ export function Landing({
             </div>
           </div>
 
-          <div className={styles.heroMedia}>
-            <Image
-              src="/images/landing/hero-editorial.jpg"
-              alt="Quiet modern architectural interior in deep forest green and warm cream tones, soft natural daylight, editorial wealth-management photography"
-              fill
-              priority
-              sizes="(max-width: 960px) 100vw, 565px"
-              className={styles.heroMediaImg}
-            />
+          <div className={styles.heroVisual}>
+            <MarketHub ready={heroLoaded} animate={animReady} />
           </div>
         </section>
 
@@ -451,35 +442,24 @@ export function Landing({
                   </div>
 
                   {newsItems.length > 0 ? (
-                    <>
-                      <div className={styles.newsItemTitle}>
-                        {newsItems[0].title}
-                      </div>
-                      <p className={styles.newsItemSummary}>
-                        {[
-                          newsItems[0].publisher,
-                          formatShortDate(newsItems[0].publishedAt),
-                        ]
-                          .filter(Boolean)
-                          .join(" · ") || "Observed news source"}
-                      </p>
-                      {newsItems[1] && (
-                        <>
-                          <div className={styles.newsDivider} />
-                          <div className={styles.newsItemTitle}>
-                            {newsItems[1].title}
-                          </div>
-                          <p className={styles.newsItemSummary}>
-                            {[
-                              newsItems[1].publisher,
-                              formatShortDate(newsItems[1].publishedAt),
-                            ]
-                              .filter(Boolean)
-                              .join(" · ") || "Observed news source"}
-                          </p>
-                        </>
-                      )}
-                    </>
+                    newsItems.map((item, index) => (
+                      <Fragment
+                        key={`${item.title}-${item.publishedAt ?? ""}`}
+                      >
+                        {index > 0 && <div className={styles.newsDivider} />}
+                        <div className={styles.newsItemTitle}>
+                          {item.title}
+                        </div>
+                        <p className={styles.newsItemSummary}>
+                          {[
+                            item.publisher,
+                            formatShortDate(item.publishedAt),
+                          ]
+                            .filter(Boolean)
+                            .join(" · ") || "Observed news source"}
+                        </p>
+                      </Fragment>
+                    ))
                   ) : (
                     <>
                       <div className={styles.newsItemTitle}>
@@ -500,6 +480,24 @@ export function Landing({
                       </p>
                     </>
                   )}
+
+                  <div className={styles.newsModules}>
+                    <span>Overview</span>
+                    <span aria-hidden="true">·</span>
+                    <span>Technicals</span>
+                    <span aria-hidden="true">·</span>
+                    <span>Fundamentals</span>
+                    <span aria-hidden="true">·</span>
+                    <span>News</span>
+                    <span aria-hidden="true">·</span>
+                    <span>Events</span>
+                    <Link
+                      href={featured ? `/stock/${featured.symbol}` : "/markets"}
+                      className={styles.newsModulesLink}
+                    >
+                      Open research
+                    </Link>
+                  </div>
                 </div>
 
                 <div className={styles.researchSideStack}>
@@ -615,7 +613,7 @@ export function Landing({
             <article className={styles.featureCard} data-reveal-section>
               <div className={styles.basketsVisual}>
                 <div
-                  className={`${styles.cardChips} ${styles.revealChips}`}
+                  className={`${styles.basketRail} ${styles.revealChips}`}
                   role="group"
                   aria-label="Basket presets"
                 >
@@ -623,16 +621,28 @@ export function Landing({
                     <button
                       key={item.id}
                       type="button"
-                      className={`${styles.chip} ${
-                        selectedBasketIndex === idx ? styles.isActive : ""
+                      aria-pressed={selectedBasketIndex === idx}
+                      className={`${styles.basketTab} ${
+                        selectedBasketIndex === idx
+                          ? styles.basketTabActive
+                          : ""
                       }`}
                       onClick={() => setSelectedBasketIndex(idx)}
                     >
-                      {shortBasketChipLabel(item.name)}
+                      <span className={styles.basketTabName}>
+                        {shortBasketChipLabel(item.name)}
+                      </span>
+                      <span className={styles.basketTabMeta}>
+                        {basketCategoryLabel(item.category)}
+                      </span>
                     </button>
                   ))}
-                  <Link href="/basket/builder" className={styles.chip}>
-                    Custom
+                  <Link
+                    href="/basket/builder"
+                    className={`${styles.basketTab} ${styles.basketTabCustom}`}
+                  >
+                    <span className={styles.basketTabName}>Custom</span>
+                    <span className={styles.basketTabMeta}>2–12 assets</span>
                   </Link>
                 </div>
 
@@ -714,7 +724,7 @@ export function Landing({
                   </div>
 
                   <div className={styles.basketSettlementRow}>
-                    <span>Settlement</span>
+                    <span>{basketCountLabel}</span>
                     <span className={styles.basketSettlementBadge}>
                       Direct to your wallet
                     </span>
@@ -748,8 +758,8 @@ export function Landing({
             >
               <div className={styles.workflowVisual}>
                 <div className={`${styles.workflowChips} ${styles.revealChips}`}>
-                  <span className={styles.chip}>Solana devnet</span>
-                  <span className={styles.chip}>Test KUSD</span>
+                  <span className={styles.chip}>Fully Automated</span>
+                  <span className={styles.chip}>Stops when it needs to</span>
                 </div>
 
                 <div
@@ -762,7 +772,7 @@ export function Landing({
                       <div>
                         <div className={styles.wfStepTitle}>Your wallet</div>
                         <div className={styles.wfStepSub}>
-                          Test KUSD stays in your wallet
+                          USDC stays in your wallet
                         </div>
                       </div>
                     </div>
@@ -776,7 +786,7 @@ export function Landing({
                       <div>
                         <div className={styles.wfStepTitle}>Bounded plan</div>
                         <div className={styles.wfStepSub}>
-                          100 KUSD / week · 12 weeks · 1,200 test KUSD limit
+                          100 USD / week · 12 weeks · 1,200 test USD limit
                         </div>
                       </div>
                     </div>
@@ -799,15 +809,15 @@ export function Landing({
 
                   <div className={styles.wfOutputsGrid}>
                     <div className={styles.wfOutputCard}>
-                      <div className={styles.wfOutputTicker}>Test AAPL</div>
+                      <div className={styles.wfOutputTicker}>AAPL</div>
                       <div className={styles.wfOutputLabel}>Wallet output</div>
                     </div>
                     <div className={styles.wfOutputCard}>
-                      <div className={styles.wfOutputTicker}>Test NVDA</div>
+                      <div className={styles.wfOutputTicker}>NVDA</div>
                       <div className={styles.wfOutputLabel}>Wallet output</div>
                     </div>
                     <div className={styles.wfOutputCard}>
-                      <div className={styles.wfOutputTicker}>Test TSLA</div>
+                      <div className={styles.wfOutputTicker}>TSLA</div>
                       <div className={styles.wfOutputLabel}>Wallet output</div>
                     </div>
                   </div>
@@ -817,18 +827,16 @@ export function Landing({
               <div className={styles.featureCopy}>
                 <h2 className={styles.featureTitle}>
                   Vaultless recurring
-                  <br />
-                  demo (devnet)
                 </h2>
                 <p className={styles.featureDesc}>
-                  Automated recurring investing (vaultless SIP/DCA), clearly
-                  labeled as a separate Solana devnet test-token demo using test
-                  KUSD and test stock outputs, while live spot and basket
-                  purchases are on Solana mainnet. Funds stay in your wallet
-                  until a scheduled installment is due.
+                  Set a schedule and each installment buys automatically from
+                  your wallet. The DCA guard checks the market first and holds
+                  the buy when the token trades above your price cap, or around
+                  a corporate action when the price is unreliable. Funds stay in
+                  your wallet until an installment is cleared.
                 </p>
                 <Link href="/sip#new-plan" className={styles.featureLink}>
-                  Try recurring demo
+                  Try recurring
                 </Link>
               </div>
             </article>
@@ -963,51 +971,56 @@ export function Landing({
         </section>
       </main>
 
-      {/* Atmospheric Photographic CTA Band */}
-      <section className={styles.footerCtaBand} aria-label="Explore Kite">
-        <Image
-          src="/images/landing/footer-forest.jpg"
-          alt="Atmospheric deep forest landscape in soft morning mist, editorial photography"
-          fill
-          sizes="100vw"
-          className={styles.footerCtaBg}
-        />
-        <div className={styles.footerCtaScrim} aria-hidden="true" />
-        <div className={styles.footerCtaContent}>
-          <h2 className={styles.footerCtaHeading}>
-            A better-informed next move. Starts here.
-          </h2>
-          <Link href="/app" className={styles.footerCtaBtn}>
-            Explore Kite
-            <svg
-              width="15"
-              height="15"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.75"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
-            >
-              <line x1="5" y1="12" x2="19" y2="12" />
-              <polyline points="13 6 19 12 13 18" />
-            </svg>
-          </Link>
-        </div>
-      </section>
-
-      {/* Footer */}
+      {/* Unified Atmospheric Footer */}
       <footer className={styles.siteFooter} aria-label="Kite">
-        <div className={styles.container}>
+        <div className={styles.footerBgWrap} aria-hidden="true">
+          <Image
+            src="/images/landing/footer-forest.jpg"
+            alt="Atmospheric deep forest landscape in soft morning mist, editorial photography"
+            fill
+            sizes="100vw"
+            className={styles.footerBg}
+          />
+          <div className={styles.footerScrim} />
+        </div>
+
+        <div className={`${styles.container} ${styles.footerInner}`}>
+          <div className={styles.footerCta}>
+            <h2 className={styles.footerCtaHeading}>
+              A better-informed next move. Starts here.
+            </h2>
+            <Link href="/app" className={styles.footerCtaBtn}>
+              Explore Kite
+              <svg
+                width="15"
+                height="15"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.75"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <line x1="5" y1="12" x2="19" y2="12" />
+                <polyline points="13 6 19 12 13 18" />
+              </svg>
+            </Link>
+          </div>
+
+          <div className={styles.footerCtaRule} aria-hidden="true" />
+
           <div className={styles.footerGrid}>
             <div className={styles.footerBrandCol}>
               <Link href="/" className={styles.footerBrand} aria-label="Kite">
-                <KiteMark fill="#d7e8df" width={34} height={26} />
+                <KiteGlyph fill="#d7e8df" width={34} height={26} />
                 <span className={styles.brandWordmark}>Kite</span>
               </Link>
               <div className={styles.footerBrandRule} />
-              <p className={styles.footerTagline}>Real equities, your wallet.</p>
+              <p className={styles.footerTagline}>
+              Research, Trade and DCA in Commodities, Currencies and Crypto Baskets in a unified workspace. <br />Automated DCA with no upfront vault deposits. <br />
+Your funds stay in your wallet until a buy clears and paused when spreads spike or markets turn bad.
+</p>
             </div>
 
             <nav aria-label="Kite navigation">

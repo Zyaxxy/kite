@@ -7,7 +7,6 @@ const WalletProviders = dynamic(() => import("./wallet-providers"), {
   loading: () => (
     <main className="system-screen" aria-busy="true">
       <section>
-        <p className="eyebrow">KITE</p>
         <h1>Opening your workspace.</h1>
         <p className="muted">Connecting your market and wallet tools.</p>
       </section>

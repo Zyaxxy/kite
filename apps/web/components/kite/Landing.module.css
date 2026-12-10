@@ -23,6 +23,11 @@
   --card-border: #e5dfd5;
   --chip-fill: #faf3e8;
   --chip-border: #ded8cc;
+  /* Basket bookmark tabs sit on --card-face, so their fill/border must be
+     a clear step darker than the card or they read as bare text. */
+  --tab-fill: #ece0c9;
+  --tab-fill-hover: #f3ebda;
+  --tab-border: #d5c6a4;
 
   --stat-pill: #f4eee3;
   --news-card: #f8f0e4;
@@ -180,23 +185,33 @@
 /* Editorial Hero */
 .hero {
   display: grid;
-  grid-template-columns: 1fr 565px;
-  gap: 80px;
+  grid-template-columns: minmax(0, 1.02fr) minmax(0, 0.98fr);
   align-items: center;
-  min-height: 620px;
-  padding-top: 28px;
-  padding-bottom: 55px;
+  gap: 24px;
+  padding-top: 24px;
+  padding-bottom: 64px;
 }
 
 .heroCopy {
-  padding-top: 12px;
+  max-width: 620px;
+  padding-top: 8px;
+}
+
+.heroVisual {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  justify-self: end;
+  width: 100%;
+  max-width: 560px;
+  min-width: 0;
 }
 
 .site .heroHeadline {
-  font-size: 56px;
-  line-height: 59px;
+  font-size: 64px;
+  line-height: 68px;
   font-weight: 500;
-  letter-spacing: -2.2px;
+  letter-spacing: -2.4px;
   color: var(--ink-forest);
 }
 
@@ -218,12 +233,12 @@
 }
 
 .heroBody {
-  margin-top: 25px;
-  font-size: 18px;
-  line-height: 27px;
+  margin-top: 18px;
+  font-size: 16px;
+  line-height: 24px;
   font-weight: 400;
-  color: var(--ink-forest);
-  max-width: 500px;
+  color: #3d524b;
+  max-width: 520px;
 }
 
 .site .heroBody {
@@ -231,10 +246,10 @@
 }
 
 .heroActions {
-  margin-top: 40px;
+  margin-top: 28px;
   display: flex;
   align-items: center;
-  gap: 15px;
+  gap: 12px;
   flex-wrap: wrap;
 }
 
@@ -295,24 +310,6 @@
   background-color: var(--card-face);
 }
 
-/* Hero Editorial Photograph */
-.heroMedia {
-  width: 565px;
-  height: 550px;
-  border-radius: 8px;
-  overflow: hidden;
-  border: 1px solid var(--card-border);
-  background-color: var(--market-face);
-  position: relative;
-}
-
-.heroMediaImg {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
-}
-
 /* Features Grid */
 .featuresSection {
   padding-top: 55px;
@@ -321,6 +318,7 @@
 .featuresGrid {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
+  grid-auto-rows: 1fr;
   gap: 23px;
   align-items: stretch;
 }
@@ -387,8 +385,12 @@
   display: grid;
   grid-template-columns: 1fr auto;
   gap: 16px;
-  align-items: start;
+  align-items: stretch;
   width: 100%;
+  /* Fill the card height so this visual stretches to the same height as
+     the baskets visual beside it, instead of leaving a dead band above
+     the copy. The side stack already distributes pills/badges over 100%. */
+  flex: 1;
 }
 
 .newsCard {
@@ -400,6 +402,39 @@
   max-width: 290px;
   color: var(--widget-ink);
   box-shadow: var(--widget-shadow);
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.newsModules {
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px solid var(--widget-divider);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  font-size: 11px;
+  line-height: 14px;
+  color: var(--paper-label);
+}
+
+.newsModulesLink {
+  margin-left: auto;
+  color: var(--ink-forest);
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  white-space: nowrap;
+}
+
+.site .newsModulesLink {
+  color: var(--ink-forest);
+}
+
+.newsModulesLink:hover {
+  opacity: 0.72;
 }
 
 .newsCardHead {
@@ -521,13 +556,88 @@
   margin-left: 0;
 }
 
-/* Card 2: Baskets Widget (centered & balanced) */
-.cardChips {
+/* Card 2: Baskets Widget (vertical right-edge bookmark rail + preview panel) */
+.basketRail {
+  grid-column: 2;
+  grid-row: 1;
+  position: relative;
+  z-index: 2;
   display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  padding: 6px 0;
+  min-width: 0;
+  /* Overlap the panel spine so the active bookmark reads as one object. */
+  margin-left: -1px;
+  margin-bottom: 0;
+}
+
+/* `.site` prefix is load-bearing: the `.site button` reset above
+   (background/border: none) otherwise out-specifies these tab buttons. */
+.site .basketTab {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  writing-mode: vertical-rl;
+  text-orientation: mixed;
+  display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  flex-wrap: wrap;
-  gap: 6px;
+  gap: 1px;
+  padding: 6px 5px;
+  background-color: var(--tab-fill);
+  border: 1px solid var(--tab-border);
+  border-left: 0;
+  border-radius: 0 7px 7px 0;
+  color: var(--ink-forest);
+  text-align: center;
+  text-decoration: none;
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease,
+    box-shadow 150ms ease;
+}
+
+.site .basketTab:hover {
+  background-color: var(--tab-fill-hover);
+}
+
+.site .basketTabActive,
+.site .basketTabActive:hover {
+  z-index: 3;
+  padding: 6px 6px 6px 5px;
+  background-color: var(--bg-white);
+  border-color: var(--widget-border);
+  box-shadow: 6px 6px 14px rgba(4, 43, 35, 0.08);
+}
+
+.basketTabName {
+  font-size: 9.5px;
+  line-height: 11px;
+  font-weight: 500;
+  letter-spacing: -0.1px;
+  display: block;
+  max-height: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.basketTabActive .basketTabName {
+  font-weight: 600;
+}
+
+.basketTabMeta {
+  font-size: 8px;
+  line-height: 9px;
+  color: var(--paper-label);
+  max-height: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .chip {
@@ -559,21 +669,27 @@
 }
 
 .basketsVisual {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 14px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 36px;
+  align-items: stretch;
   width: 100%;
 }
 
 .basketWidget {
+  grid-column: 1;
+  grid-row: 1;
   width: 100%;
-  max-width: 400px;
+  display: flex;
+  flex-direction: column;
   background-color: var(--bg-white);
   border: 1px solid var(--widget-border);
-  border-radius: 12px;
-  padding: 14px;
-  box-shadow: var(--widget-shadow);
+  border-radius: 12px 0 0 12px;
+  padding: 12px;
+  /* Bias the shadow left/down so it does not draw a seam line under the
+     bookmark rail; the active tab carries its own shadow. */
+  box-shadow:
+    -6px 8px 18px rgba(4, 43, 35, 0.08),
+    0 1px 0 rgba(4, 43, 35, 0.04);
   color: var(--widget-ink);
   font-size: 13px;
   line-height: 16px;
@@ -584,7 +700,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  margin-bottom: 10px;
+  margin-bottom: 8px;
 }
 
 .basketWidgetTitle {
@@ -613,7 +729,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-bottom: 10px;
+  margin-bottom: 8px;
 }
 
 .basketSearch {
@@ -677,7 +793,11 @@
 .basketRows {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 5px;
+  flex: 1;
+  /* Reserve four compact asset slots (35px row + 5px gap) so this card
+     matches the height of the other three feature cards. */
+  min-height: calc(4 * 35px + 3 * 5px);
 }
 
 .basketAssetRow {
@@ -686,7 +806,7 @@
   justify-content: space-between;
   background-color: var(--asset-row);
   border-radius: 5px;
-  padding: 7px 12px;
+  padding: 5px 10px;
   font-variant-numeric: tabular-nums;
 }
 
@@ -722,8 +842,8 @@
 }
 
 .basketSettlementRow {
-  margin-top: 10px;
-  padding-top: 10px;
+  margin-top: 8px;
+  padding-top: 8px;
   border-top: 1px solid var(--widget-divider);
   display: flex;
   align-items: center;
@@ -1068,42 +1188,55 @@
   max-width: 500px;
 }
 
-/* Footer Photographic CTA Band */
-.footerCtaBand {
+/* Unified Atmospheric Footer */
+.siteFooter {
   position: relative;
-  min-height: 360px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  text-align: center;
   overflow: hidden;
   background-color: var(--bg-footer);
+  color: var(--footer-ink);
+  padding-top: 88px;
+  padding-bottom: 56px;
 }
 
-.footerCtaBg {
+.footerBgWrap {
   position: absolute;
-  inset: 0;
+  left: 0;
+  right: 0;
+  top: 72px;
+  bottom: 0;
+  pointer-events: none;
+}
+
+.footerBg {
   width: 100%;
   height: 100%;
   object-fit: cover;
+  object-position: center 65%;
   opacity: 0.42;
 }
 
-.footerCtaScrim {
+.footerScrim {
   position: absolute;
   inset: 0;
   background: linear-gradient(
     180deg,
-    rgba(5, 43, 34, 0.45) 0%,
-    rgba(5, 43, 34, 0.85) 100%
+    #052b22 0%,
+    rgba(5, 43, 34, 0.48) 28%,
+    rgba(5, 43, 34, 0.72) 64%,
+    rgba(5, 43, 34, 0.9) 100%
   );
 }
 
-.footerCtaContent {
+.footerInner {
   position: relative;
   z-index: 2;
-  padding: 64px 20px;
+}
+
+.footerCta {
+  text-align: center;
   max-width: 640px;
+  margin: 0 auto 48px;
+  padding-bottom: 8px;
 }
 
 .site .footerCtaHeading {
@@ -1143,18 +1276,17 @@
   transform: translateY(1px);
 }
 
-/* Footer */
-.siteFooter {
-  background-color: var(--bg-footer);
-  color: var(--footer-ink);
-  padding-top: 70px;
-  padding-bottom: 70px;
+.footerCtaRule {
+  height: 1px;
+  background-color: rgba(215, 232, 223, 0.18);
+  margin-bottom: 48px;
 }
 
 .footerGrid {
   display: grid;
   grid-template-columns: 1.2fr 1fr 1fr;
-  gap: 60px;
+  gap: 44px 60px;
+  align-items: start;
 }
 
 .footerBrandCol {
@@ -1162,7 +1294,8 @@
 }
 
 .footerBrand {
-  display: inline-flex;
+  display: flex;
+  width: fit-content;
   align-items: center;
   gap: 12px;
   color: var(--footer-ink);
@@ -1170,7 +1303,7 @@
 
 .footerBrandRule {
   height: 1px;
-  background-color: var(--footer-rule);
+  background-color: rgba(215, 232, 223, 0.18);
   margin: 20px 0;
 }
 
@@ -1211,23 +1344,23 @@
 }
 
 .footerLegalWrap {
-  grid-column: 2 / 4;
-  margin-top: 10px;
+  grid-column: 1 / -1;
+  margin-top: 0;
 }
 
 .footerLegalRule {
   height: 1px;
-  background-color: var(--footer-rule);
-  margin-bottom: 45px;
+  background-color: rgba(215, 232, 223, 0.18);
+  margin-bottom: 28px;
 }
 
 .footerLegal {
   font-size: 14px;
   line-height: 20px;
-  color: var(--footer-legal);
-  display: flex;
-  flex-direction: column;
-  gap: 25px;
+  color: #a9c5b8;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px 60px;
 }
 
 /* Motion States (Progressive, enabled via JS class on .site) */
@@ -1255,6 +1388,15 @@
 .site.animReady.heroLoaded .heroActions {
   opacity: 1;
   transition-delay: 240ms;
+}
+
+.site.animReady .heroVisual {
+  opacity: 0;
+  transition: opacity 520ms ease-out;
+}
+
+.site.animReady.heroLoaded .heroVisual {
+  opacity: 1;
 }
 
 /* Scroll Reveals */
@@ -1333,17 +1475,24 @@
     padding-left: 40px;
     padding-right: 40px;
   }
+
+  .site .heroHeadline {
+    font-size: 56px;
+    line-height: 60px;
+    letter-spacing: -2px;
+  }
 }
 
 @media (max-width: 1100px) {
   .hero {
-    grid-template-columns: 1fr 480px;
-    gap: 48px;
+    grid-template-columns: 1fr;
+    gap: 12px;
   }
 
-  .heroMedia {
-    width: 480px;
-    height: 480px;
+  .heroVisual {
+    justify-self: center;
+    max-width: 520px;
+    margin-top: 8px;
   }
 
   .researchVisual {
@@ -1366,19 +1515,9 @@
 }
 
 @media (max-width: 960px) {
-  .hero {
-    grid-template-columns: 1fr;
-    min-height: auto;
-    gap: 40px;
-  }
-
-  .heroMedia {
-    width: 100%;
-    height: 400px;
-  }
-
   .featuresGrid {
     grid-template-columns: 1fr;
+    grid-auto-rows: auto;
     gap: 20px;
   }
 
@@ -1423,12 +1562,8 @@
   }
 
   .site .heroBody {
-    font-size: 16px;
-    line-height: 24px;
-  }
-
-  .heroMedia {
-    height: 320px;
+    font-size: 15px;
+    line-height: 22px;
   }
 
   .site .featureTitle {
@@ -1460,9 +1595,26 @@
     gap: 25px;
   }
 
+  .siteFooter {
+    padding-top: 64px;
+    padding-bottom: 56px;
+  }
+
+  .footerBgWrap {
+    top: 48px;
+  }
+
+  .footerCta {
+    margin-bottom: 44px;
+  }
+
   .site .footerCtaHeading {
     font-size: 32px;
     line-height: 36px;
+  }
+
+  .footerCtaRule {
+    margin-bottom: 44px;
   }
 
   .footerGrid {
@@ -1476,6 +1628,59 @@
 
   .footerLegalWrap {
     grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 640px) {
+  .mainNav {
+    display: none;
+  }
+
+  .basketsVisual {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+
+  .basketRail {
+    grid-column: 1;
+    grid-row: 1;
+    flex-direction: row;
+    gap: 4px;
+    padding: 0 2px;
+    margin-left: 0;
+    margin-bottom: 0;
+    overflow-x: auto;
+  }
+
+  .site .basketTab {
+    flex: 0 0 auto;
+    writing-mode: horizontal-tb;
+    min-height: 24px;
+    padding: 4px 8px;
+    border-left: 1px solid var(--tab-border);
+    border-bottom: 1px solid var(--tab-border);
+    border-radius: 6px;
+    text-align: left;
+  }
+
+  .site .basketTabActive,
+  .site .basketTabActive:hover {
+    padding: 4px 8px;
+  }
+
+  .basketTabName {
+    display: block;
+    white-space: nowrap;
+  }
+
+  .basketWidget {
+    grid-column: 1;
+    grid-row: 2;
+    border-radius: 12px;
+  }
+
+  .footerLegal {
+    grid-template-columns: 1fr;
   }
 }
 

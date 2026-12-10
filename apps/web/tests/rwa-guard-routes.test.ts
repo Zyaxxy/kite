@@ -5,7 +5,7 @@ import { NextRequest } from "next/server";
 const GOLD_MINT = "5GgRAEmv8ZxF2PR5hY72Qs5x1bnQ6UK2RbTPoqJ3wSwW";
 const POOL_ADDR = "49iMatQtoyabsYAQc8GafVq6aeBFVDxSRH44oiatyyw6";
 
-test("GET /api/rwa/pools validates mint and returns CoinGecko pools + Drip guard decision", async () => {
+test("GET /api/rwa/pools validates mint and returns CoinGecko pools + KiteDCA guard decision", async () => {
   const originalFetch = globalThis.fetch;
   globalThis.fetch = (async (input: RequestInfo | URL) => {
     const url = String(input);

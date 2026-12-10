@@ -3,17 +3,17 @@
   display: inline-flex;
   align-items: center;
   gap: 10px;
-  color: var(--accent);
+  color: var(--ink);
 }
 .kite-brand > span {
   color: var(--ink);
-  font-size: 35px;
-  line-height: 1;
-  font-weight: 600;
-  letter-spacing: -0.075em;
+  font-size: 24px;
+  line-height: 28px;
+  font-weight: 700;
+  letter-spacing: -1px;
 }
 .brand-period {
-  color: var(--accent);
+  color: var(--lime);
 }
 .workspace {
   min-height: 100vh;
@@ -186,8 +186,8 @@
   width: 164px;
   padding: 4px;
   border: 1px solid var(--line);
-  border-radius: 999px;
-  background: var(--surface);
+  border-radius: var(--radius-control);
+  background: var(--paper);
 }
 .trading-mode-indicator {
   position: absolute;
@@ -209,7 +209,7 @@
   display: grid;
   place-items: center;
   min-height: 36px;
-  border-radius: 999px;
+  border-radius: 5px;
   cursor: pointer;
   color: var(--muted);
   font-size: var(--text-small);

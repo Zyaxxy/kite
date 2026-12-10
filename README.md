@@ -1,6 +1,8 @@
 # Kite
 
-Kite is a self-custody interface for tokenized equities on Solana. Investors can explore thematic baskets, buy their constituent tokens into their own wallets, and configure recurring investments in a separate devnet demonstration. Web and native mobile share `@kite/sdk`.
+**Auto-invest in tokenized US stocks without locking money upfront—and pause automatically when the market turns bad.**
+
+Kite is a self-custody interface for tokenized equities on Solana. Investors can research markets, buy 2–12 asset stock baskets directly into their own wallets on mainnet, and run vaultless recurring plans where funds stay in your wallet until an installment clears and Kite Guard holds buys during bad market conditions (above your price cap or around unreliable corporate-action windows). Web and native mobile share `@kite/sdk`.
 
 Mainnet spot trading uses live issuer catalogs and Jupiter routes. Paper trading starts with $10,000 of device-local virtual cash. Automated wallet recurring remains **devnet only**; its KUSD and test stock tokens are not real investments.
 
