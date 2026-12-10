@@ -1,6 +1,11 @@
-.figure {
+.stage {
+  position: relative;
   width: 100%;
   max-width: 560px;
+}
+
+.figure {
+  width: 100%;
   margin: 0;
   shape-rendering: geometricPrecision;
 }
@@ -108,6 +113,80 @@
   fill: #76e682;
 }
 
+/* Opt-in sound. The figure's corner is empty ground, so the control sits
+   there without covering a tile. Selectors are scoped to .stage so the
+   landing page's `.site button` reset cannot flatten the control. */
+.stage .soundToggle {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 30px;
+  padding: 4px 10px 4px 8px;
+  border: 1px solid #d7e3dc;
+  border-radius: 999px;
+  background: #fdf3e3;
+  background: color-mix(in srgb, #fff5e5 82%, transparent);
+  backdrop-filter: blur(6px);
+  color: #42645a;
+  font: inherit;
+  font-size: 9px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition:
+    color 160ms ease,
+    border-color 160ms ease,
+    background 160ms ease;
+}
+
+.stage .soundToggle:hover:not(:disabled) {
+  color: #0b3a30;
+  border-color: #a3bfb3;
+}
+
+.stage .soundToggle[aria-pressed="true"] {
+  color: #073026;
+  border-color: #9adfa1;
+  background: #f1fbe9;
+  background: color-mix(in srgb, #76e682 18%, #fff5e5);
+}
+
+.stage .soundToggle:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.stage .soundIcon {
+  width: 13px;
+  height: 13px;
+}
+
+.stage .soundWaves,
+.stage .soundSlash {
+  transition: opacity 160ms ease;
+}
+
+.stage .soundWaves {
+  opacity: 0;
+}
+
+.stage .soundSlash {
+  opacity: 1;
+}
+
+.stage .soundToggle[aria-pressed="true"] .soundWaves {
+  opacity: 1;
+}
+
+.stage .soundToggle[aria-pressed="true"] .soundSlash {
+  opacity: 0;
+}
+
 @keyframes rise {
   from {
     opacity: 0;
@@ -131,6 +210,12 @@
 
   .tileBody,
   .linkSolid {
+    transition: none;
+  }
+
+  .stage .soundToggle,
+  .stage .soundWaves,
+  .stage .soundSlash {
     transition: none;
   }
 }

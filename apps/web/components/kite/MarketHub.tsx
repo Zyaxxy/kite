@@ -2,6 +2,7 @@
 
 import { useState, type CSSProperties } from "react";
 import styles from "./MarketHub.module.css";
+import { useHubSound } from "./useHubSound";
 
 type Company = {
   /** File stem inside public/company-logos. */
@@ -253,9 +254,14 @@ const VIEW_BOX = (() => {
 })();
 
 const HUB_SILHOUETTE = convexHull(
-  ([[-HUB, -HUB], [HUB, -HUB], [HUB, HUB], [-HUB, HUB]] as Vec2[]).flatMap(
-    ([x, y]) => [project(x, y, 0), project(x, y, HUB_THICK)],
-  ),
+  (
+    [
+      [-HUB, -HUB],
+      [HUB, -HUB],
+      [HUB, HUB],
+      [-HUB, HUB],
+    ] as Vec2[]
+  ).flatMap(([x, y]) => [project(x, y, 0), project(x, y, HUB_THICK)]),
 );
 
 function insideQuad(quad: Vec2[], [px, py]: Vec2) {
@@ -273,6 +279,7 @@ function insideQuad(quad: Vec2[], [px, py]: Vec2) {
 type TileShape = {
   index: number;
   company: Company;
+  x: number;
   silhouette: string;
   crease: string;
   logoMatrix: string;
@@ -296,12 +303,7 @@ const TILE_SHAPES: TileShape[] = TILES.map((tile) => {
     tile.y + HALF - 1.3,
     4,
   );
-  const { silhouette, crease } = prismSilhouette(
-    ring,
-    innerRing,
-    0,
-    THICK,
-  );
+  const { silhouette, crease } = prismSilhouette(ring, innerRing, 0, THICK);
 
   const corner = project(tile.x - LOGO_HALF, tile.y - LOGO_HALF, THICK);
   const acrossX = project(tile.x + LOGO_HALF, tile.y - LOGO_HALF, THICK);
@@ -339,6 +341,7 @@ const TILE_SHAPES: TileShape[] = TILES.map((tile) => {
   return {
     index: tile.index,
     company: tile.company,
+    x: tile.x,
     silhouette,
     crease,
     logoMatrix,
@@ -352,7 +355,13 @@ const TILE_SHAPES: TileShape[] = TILES.map((tile) => {
 });
 
 const HUB_RING = roundedRing(-HUB, -HUB, HUB, HUB, 8);
-const HUB_INNER = roundedRing(-HUB + 1.4, -HUB + 1.4, HUB - 1.4, HUB - 1.4, 6.6);
+const HUB_INNER = roundedRing(
+  -HUB + 1.4,
+  -HUB + 1.4,
+  HUB - 1.4,
+  HUB - 1.4,
+  6.6,
+);
 const HUB_PRISM = prismSilhouette(HUB_RING, HUB_INNER, 0, HUB_THICK);
 const HUB_INSET = roundedRing(-HUB + 3.2, -HUB + 3.2, HUB - 3.2, HUB - 3.2, 5);
 const HUB_INSET_PATH = polylinePath(
@@ -379,15 +388,18 @@ const GRID_PATH = (() => {
   return path;
 })();
 
-const DRAW_ORDER: Array<{ kind: "tile" | "hub"; key: number; tile?: TileShape }> =
-  [
-    ...TILE_SHAPES.map((tile) => ({
-      kind: "tile" as const,
-      key: tile.key,
-      tile,
-    })),
-    { kind: "hub" as const, key: 0 },
-  ].sort((a, b) => a.key - b.key);
+const DRAW_ORDER: Array<{
+  kind: "tile" | "hub";
+  key: number;
+  tile?: TileShape;
+}> = [
+  ...TILE_SHAPES.map((tile) => ({
+    kind: "tile" as const,
+    key: tile.key,
+    tile,
+  })),
+  { kind: "hub" as const, key: 0 },
+].sort((a, b) => a.key - b.key);
 
 const KITE_MARK = (
   <>
@@ -405,6 +417,7 @@ export function MarketHub({
   animate?: boolean;
 }) {
   const [hovered, setHovered] = useState<number | null>(null);
+  const { enabled, supported, toggle, playTile } = useHubSound();
   const entrance = animate ? (ready ? styles.ready : styles.pending) : "";
 
   const description = `Eight tokenized equity tiles — ${COMPANIES.map(
@@ -412,87 +425,122 @@ export function MarketHub({
   ).join(", ")} — linked to a central Kite hub.`;
 
   return (
-    <figure className={styles.figure} role="img" aria-label={description}>
-      <svg
-        className={styles.canvas}
-        viewBox={VIEW_BOX}
-        aria-hidden="true"
-        focusable="false"
-      >
-        <path className={styles.grid} d={GRID_PATH} />
+    <div className={styles.stage}>
+      <figure className={styles.figure} role="img" aria-label={description}>
+        <svg
+          className={styles.canvas}
+          viewBox={VIEW_BOX}
+          aria-hidden="true"
+          focusable="false"
+        >
+          <path className={styles.grid} d={GRID_PATH} />
 
-        <g className={styles.links}>
-          {TILE_SHAPES.map((tile) => (
-            <g key={tile.index}>
-              <path className={styles.link} d={tile.link} />
-              <path
-                className={`${styles.linkSolid} ${
-                  hovered === tile.index ? styles.linkOn : ""
-                }`}
-                d={tile.link}
-              />
-            </g>
-          ))}
-        </g>
-
-        {DRAW_ORDER.map((item) => {
-          if (item.kind === "hub") {
-            return (
-              <g key="hub">
+          <g className={styles.links}>
+            {TILE_SHAPES.map((tile) => (
+              <g key={tile.index}>
+                <path className={styles.link} d={tile.link} />
                 <path
-                  className={styles.hubPlate}
-                  d={HUB_PRISM.silhouette}
+                  className={`${styles.linkSolid} ${
+                    hovered === tile.index ? styles.linkOn : ""
+                  }`}
+                  d={tile.link}
                 />
-                <path className={styles.hubCrease} d={HUB_PRISM.crease} />
-                <path className={styles.hubInset} d={HUB_INSET_PATH} />
-                <g
-                  transform={HUB_MARK_MATRIX}
-                  className={styles.hubMark}
-                >
-                  <g transform={`translate(0.06 0.17) scale(${HUB_MARK_SCALE})`}>
-                    {KITE_MARK}
+              </g>
+            ))}
+          </g>
+
+          {DRAW_ORDER.map((item) => {
+            if (item.kind === "hub") {
+              return (
+                <g key="hub">
+                  <path className={styles.hubPlate} d={HUB_PRISM.silhouette} />
+                  <path className={styles.hubCrease} d={HUB_PRISM.crease} />
+                  <path className={styles.hubInset} d={HUB_INSET_PATH} />
+                  <g transform={HUB_MARK_MATRIX} className={styles.hubMark}>
+                    <g
+                      transform={`translate(0.06 0.17) scale(${HUB_MARK_SCALE})`}
+                    >
+                      {KITE_MARK}
+                    </g>
                   </g>
+                </g>
+              );
+            }
+
+            const tile = item.tile as TileShape;
+            return (
+              <g
+                key={tile.index}
+                className={`${styles.tile} ${entrance}`}
+                style={{ "--order": tile.index } as CSSProperties}
+                onPointerEnter={() => {
+                  setHovered(tile.index);
+                  playTile(tile.index, tile.x);
+                }}
+                onPointerLeave={() =>
+                  setHovered((current) =>
+                    current === tile.index ? null : current,
+                  )
+                }
+              >
+                <polygon className={styles.hit} points={tile.hitPoints} />
+                <g
+                  className={`${styles.tileBody} ${
+                    hovered === tile.index ? styles.tileUp : ""
+                  }`}
+                >
+                  <path className={styles.plate} d={tile.silhouette} />
+                  <path className={styles.crease} d={tile.crease} />
+                  <image
+                    className={styles.logo}
+                    href={`/company-logos/${tile.company.file}.webp`}
+                    x={0}
+                    y={0}
+                    width={1}
+                    height={1}
+                    preserveAspectRatio="none"
+                    transform={tile.logoMatrix}
+                  />
                 </g>
               </g>
             );
-          }
+          })}
+        </svg>
+      </figure>
 
-          const tile = item.tile as TileShape;
-          return (
-            <g
-              key={tile.index}
-              className={`${styles.tile} ${entrance}`}
-              style={{ "--order": tile.index } as CSSProperties}
-              onPointerEnter={() => setHovered(tile.index)}
-              onPointerLeave={() =>
-                setHovered((current) =>
-                  current === tile.index ? null : current,
-                )
-              }
-            >
-              <polygon className={styles.hit} points={tile.hitPoints} />
-              <g
-                className={`${styles.tileBody} ${
-                  hovered === tile.index ? styles.tileUp : ""
-                }`}
-              >
-                <path className={styles.plate} d={tile.silhouette} />
-                <path className={styles.crease} d={tile.crease} />
-                <image
-                  className={styles.logo}
-                  href={`/company-logos/${tile.company.file}.webp`}
-                  x={0}
-                  y={0}
-                  width={1}
-                  height={1}
-                  preserveAspectRatio="none"
-                  transform={tile.logoMatrix}
-                />
-              </g>
-            </g>
-          );
-        })}
-      </svg>
-    </figure>
+      <button
+        type="button"
+        className={styles.soundToggle}
+        aria-pressed={enabled}
+        aria-label={
+          enabled ? "Turn market hub sound off" : "Turn market hub sound on"
+        }
+        onClick={toggle}
+        disabled={!supported}
+      >
+        <svg
+          className={styles.soundIcon}
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.8"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+          focusable="false"
+        >
+          <path d="M4 9.4h3.1L11.8 5.6v12.8L7.1 14.6H4z" />
+          <g className={styles.soundWaves}>
+            <path d="M15.2 9.1a4.3 4.3 0 0 1 0 5.8" />
+            <path d="M17.8 6.7a7.8 7.8 0 0 1 0 10.6" />
+          </g>
+          <path
+            className={styles.soundSlash}
+            d="M15.6 9.2l5 5.6M20.6 9.2l-5 5.6"
+          />
+        </svg>
+        
+      </button>
+    </div>
   );
 }
