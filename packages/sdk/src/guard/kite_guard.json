@@ -83,6 +83,103 @@
       "args": []
     },
     {
+      "name": "configure_guard_policy",
+      "discriminator": [
+        94,
+        17,
+        43,
+        115,
+        22,
+        114,
+        107,
+        160
+      ],
+      "accounts": [
+        {
+          "name": "owner",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "plan",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  108,
+                  97,
+                  110,
+                  95,
+                  118,
+                  50
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "plan.owner",
+                "account": "Plan"
+              },
+              {
+                "kind": "account",
+                "path": "plan.funding_mint",
+                "account": "Plan"
+              },
+              {
+                "kind": "account",
+                "path": "plan.nonce",
+                "account": "Plan"
+              }
+            ]
+          }
+        },
+        {
+          "name": "guard_policy",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  103,
+                  117,
+                  97,
+                  114,
+                  100,
+                  95,
+                  112,
+                  111,
+                  108,
+                  105,
+                  99,
+                  121
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "plan"
+              }
+            ]
+          }
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "max_premium_bps",
+          "type": "u16"
+        },
+        {
+          "name": "keeper",
+          "type": "pubkey"
+        }
+      ]
+    },
+    {
       "name": "create_plan",
       "discriminator": [
         77,
@@ -347,9 +444,218 @@
           "type": "u16"
         }
       ]
+    },
+    {
+      "name": "record_guarded_fill",
+      "discriminator": [
+        17,
+        197,
+        185,
+        214,
+        197,
+        154,
+        58,
+        111
+      ],
+      "accounts": [
+        {
+          "name": "owner",
+          "signer": true
+        },
+        {
+          "name": "plan",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  108,
+                  97,
+                  110,
+                  95,
+                  118,
+                  50
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "plan.owner",
+                "account": "Plan"
+              },
+              {
+                "kind": "account",
+                "path": "plan.funding_mint",
+                "account": "Plan"
+              },
+              {
+                "kind": "account",
+                "path": "plan.nonce",
+                "account": "Plan"
+              }
+            ]
+          }
+        },
+        {
+          "name": "guard_policy",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  103,
+                  117,
+                  97,
+                  114,
+                  100,
+                  95,
+                  112,
+                  111,
+                  108,
+                  105,
+                  99,
+                  121
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "plan"
+              }
+            ]
+          }
+        }
+      ],
+      "args": [
+        {
+          "name": "raw_amount",
+          "type": "u64"
+        },
+        {
+          "name": "multiplier_e9",
+          "type": "u64"
+        },
+        {
+          "name": "onchain_multiplier_e9",
+          "type": "u64"
+        },
+        {
+          "name": "quote_price_micros",
+          "type": "u64"
+        },
+        {
+          "name": "fair_price_micros",
+          "type": "u64"
+        }
+      ]
+    },
+    {
+      "name": "set_guard_paused",
+      "discriminator": [
+        124,
+        190,
+        24,
+        212,
+        71,
+        184,
+        73,
+        113
+      ],
+      "accounts": [
+        {
+          "name": "authority",
+          "signer": true
+        },
+        {
+          "name": "plan",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  108,
+                  97,
+                  110,
+                  95,
+                  118,
+                  50
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "plan.owner",
+                "account": "Plan"
+              },
+              {
+                "kind": "account",
+                "path": "plan.funding_mint",
+                "account": "Plan"
+              },
+              {
+                "kind": "account",
+                "path": "plan.nonce",
+                "account": "Plan"
+              }
+            ]
+          }
+        },
+        {
+          "name": "guard_policy",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  103,
+                  117,
+                  97,
+                  114,
+                  100,
+                  95,
+                  112,
+                  111,
+                  108,
+                  105,
+                  99,
+                  121
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "plan"
+              }
+            ]
+          }
+        }
+      ],
+      "args": [
+        {
+          "name": "paused",
+          "type": "bool"
+        },
+        {
+          "name": "pause_reason",
+          "type": "u8"
+        }
+      ]
     }
   ],
   "accounts": [
+    {
+      "name": "GuardPolicy",
+      "discriminator": [
+        107,
+        191,
+        180,
+        105,
+        73,
+        62,
+        255,
+        192
+      ]
+    },
     {
       "name": "Plan",
       "discriminator": [
@@ -365,6 +671,45 @@
     }
   ],
   "events": [
+    {
+      "name": "GuardPauseUpdated",
+      "discriminator": [
+        249,
+        85,
+        136,
+        194,
+        196,
+        19,
+        32,
+        78
+      ]
+    },
+    {
+      "name": "GuardPolicyConfigured",
+      "discriminator": [
+        68,
+        126,
+        155,
+        5,
+        160,
+        84,
+        233,
+        94
+      ]
+    },
+    {
+      "name": "GuardedFillRecorded",
+      "discriminator": [
+        102,
+        172,
+        194,
+        174,
+        136,
+        214,
+        82,
+        251
+      ]
+    },
     {
       "name": "InstallmentExecuted",
       "discriminator": [
@@ -480,6 +825,36 @@
       "code": 6014,
       "name": "UnsupportedFreezeAuthority",
       "msg": "Recurring funding and output mints must have no freeze authority."
+    },
+    {
+      "code": 6015,
+      "name": "GuardPaused",
+      "msg": "Plan execution is paused by the KiteDCA corporate-action or price guard."
+    },
+    {
+      "code": 6016,
+      "name": "PriceCapExceeded",
+      "msg": "Quoted price exceeds the plan's fair-price premium cap."
+    },
+    {
+      "code": 6017,
+      "name": "MultiplierMismatch",
+      "msg": "Token-2022 scaled multiplier differs from the on-chain extension beyond 0.1%."
+    },
+    {
+      "code": 6018,
+      "name": "UnauthorizedGuardKeeper",
+      "msg": "Only the plan owner or configured guard keeper may update pause state."
+    },
+    {
+      "code": 6019,
+      "name": "InvalidPriceCap",
+      "msg": "Guard premium cap must be between 0 and 5,000 bps."
+    },
+    {
+      "code": 6020,
+      "name": "InvalidMultiplier",
+      "msg": "Token-2022 multiplier must be strictly positive."
     }
   ],
   "types": [
@@ -525,6 +900,170 @@
                 }
               }
             }
+          }
+        ]
+      }
+    },
+    {
+      "name": "GuardPauseUpdated",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "plan",
+            "type": "pubkey"
+          },
+          {
+            "name": "paused",
+            "type": "bool"
+          },
+          {
+            "name": "pause_reason",
+            "type": "u8"
+          },
+          {
+            "name": "authority",
+            "type": "pubkey"
+          },
+          {
+            "name": "timestamp",
+            "type": "i64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "GuardPolicy",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "version",
+            "type": "u8"
+          },
+          {
+            "name": "plan",
+            "type": "pubkey"
+          },
+          {
+            "name": "owner",
+            "type": "pubkey"
+          },
+          {
+            "name": "keeper",
+            "type": "pubkey"
+          },
+          {
+            "name": "paused",
+            "type": "bool"
+          },
+          {
+            "name": "pause_reason",
+            "type": "u8"
+          },
+          {
+            "name": "max_premium_bps",
+            "type": "u16"
+          },
+          {
+            "name": "last_fair_price_micros",
+            "type": "u64"
+          },
+          {
+            "name": "last_quote_price_micros",
+            "type": "u64"
+          },
+          {
+            "name": "last_multiplier_e9",
+            "type": "u64"
+          },
+          {
+            "name": "total_fills",
+            "type": "u64"
+          },
+          {
+            "name": "total_raw_units",
+            "type": "u64"
+          },
+          {
+            "name": "total_scaled_units",
+            "type": "u64"
+          },
+          {
+            "name": "updated_at",
+            "type": "i64"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "GuardPolicyConfigured",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "plan",
+            "type": "pubkey"
+          },
+          {
+            "name": "guard_policy",
+            "type": "pubkey"
+          },
+          {
+            "name": "keeper",
+            "type": "pubkey"
+          },
+          {
+            "name": "max_premium_bps",
+            "type": "u16"
+          },
+          {
+            "name": "timestamp",
+            "type": "i64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "GuardedFillRecorded",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "plan",
+            "type": "pubkey"
+          },
+          {
+            "name": "raw_amount",
+            "type": "u64"
+          },
+          {
+            "name": "scaled_amount",
+            "type": "u64"
+          },
+          {
+            "name": "multiplier_e9",
+            "type": "u64"
+          },
+          {
+            "name": "quote_price_micros",
+            "type": "u64"
+          },
+          {
+            "name": "fair_price_micros",
+            "type": "u64"
+          },
+          {
+            "name": "premium_bps",
+            "type": "i32"
+          },
+          {
+            "name": "timestamp",
+            "type": "i64"
           }
         ]
       }
