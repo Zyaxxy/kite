@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { ArrowUpRight, Copy, Plus } from "lucide-react";
+import { ArrowUpRight, Copy, Plus, RefreshCw } from "lucide-react";
 import {
   fromTokenAmount,
   type CreatorStats,
@@ -81,7 +81,6 @@ export function CreatorDashboard() {
     <div className={styles.studio}>
       <div className={styles.heading}>
         <div>
-          <p className="eyebrow">Creator studio</p>
           <h1>Build an idea people return to.</h1>
           <p>
             Your published baskets, recurring community and confirmed routed
@@ -149,10 +148,16 @@ export function CreatorDashboard() {
             <button
               type="button"
               className="text-link"
+              aria-label="Refresh activity"
+              title="Refresh activity"
               onClick={() => setRevision((v) => v + 1)}
               disabled={loading}
             >
-              {loading ? "Refreshing…" : "Refresh activity"}
+              <RefreshCw
+                size={14}
+                className={loading ? "spin" : ""}
+                aria-hidden="true"
+              />
             </button>
           </div>
           {baskets.length ? (

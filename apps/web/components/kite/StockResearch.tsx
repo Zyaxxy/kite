@@ -124,7 +124,9 @@ function Range({
       : null;
   return (
     <div className="research-range">
-      <span className="eyebrow">{label}</span>
+      <span className="muted" style={{ fontSize: 12 }}>
+        {label}
+      </span>
       <div className="flex-between">
         <span>
           <small>Low</small>
@@ -186,7 +188,6 @@ function PriceHistory({ research }: { research: StockResearch }) {
     <div className="research-history">
       <div className="research-chart-head">
         <div>
-          <p className="eyebrow">{research.symbol} · Underlying share</p>
           <strong>
             {value(quote.close, research.profile?.currency ?? null)}
           </strong>
@@ -530,7 +531,9 @@ function News({ research }: { research: StockResearch }) {
       {research.news.map((item) => (
         <a key={item.url} href={item.url} target="_blank" rel="noreferrer">
           <div>
-            <span className="eyebrow">{item.publisher || "Company news"}</span>
+            <span className="muted" style={{ fontSize: 12 }}>
+              {item.publisher || "Company news"}
+            </span>
             <ArrowUpRight size={17} />
           </div>
           <h3>{item.title}</h3>
@@ -570,7 +573,7 @@ function Events({ research }: { research: StockResearch }) {
               <CalendarDays size={19} />
             </span>
             <div>
-              <span className="eyebrow">
+              <span className="muted" style={{ fontSize: 12 }}>
                 {item.type} · {date(item.date)}
               </span>
               <h4>{item.title}</h4>
@@ -598,7 +601,6 @@ export function StockResearchPanel({ asset }: { asset: MarketAsset }) {
     <section className="panel stock-research" aria-label="Company research">
       <div className="research-header">
         <div>
-          <span className="eyebrow">Behind the asset</span>
           <h2>Build your point of view.</h2>
         </div>
         <button

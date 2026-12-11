@@ -2,9 +2,15 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { Activity, ArrowUpRight, Newspaper, RefreshCw } from "lucide-react";
+import {
+  Activity,
+  ArrowUpRight,
+  Newspaper,
+  RefreshCw,
+  TriangleIcon,
+} from "lucide-react";
 import { getMarketPulse } from "@kite/sdk";
-import { AssetAvatar, Change, compactMoney, Empty, money } from "./MarketUI";
+import { AssetAvatar, Change, Empty, money } from "./MarketUI";
 import { useKite } from "./State";
 
 export function MarketPulse() {
@@ -50,25 +56,69 @@ export function MarketPulse() {
       </div>
       {pulse[ranking].length ? (
         <div className="mover-cards">
-          {pulse[ranking].map((asset) => (
-            <Link
-              className="mover-card"
-              key={asset.mint}
-              href={`/stock/${encodeURIComponent(asset.mint)}`}
-            >
-              <div className="mover-card-top">
-                <AssetAvatar asset={asset} />
-                <ArrowUpRight size={15} aria-hidden="true" />
-              </div>
-              <h3>{asset.name.replace(/ xStock$/i, "")}</h3>
-              <span className="mover-symbol">{asset.symbol}</span>
-              <strong className="mover-price">{money(asset.priceUsd)}</strong>
-              <div className="mover-card-bottom">
-                <Change value={asset.change24hPct} />
-                <small>24h</small>
-              </div>
-            </Link>
-          ))}
+          {pulse[ranking].map((asset) => {
+            const pct = asset.change24hPct;
+            const isPositive = typeof pct === "number" && pct >= 0;
+            const isNegative = typeof pct === "number" && pct < 0;
+            const dollarChange =
+              typeof pct === "number" &&
+              typeof asset.priceUsd === "number" &&
+              Number.isFinite(asset.priceUsd) &&
+              1 + pct / 100 !== 0
+                ? asset.priceUsd - asset.priceUsd / (1 + pct / 100)
+                : null;
+            const dollarChangeLabel =
+              dollarChange === null
+                ? "—"
+                : `${dollarChange >= 0 ? "+" : "-"}${Math.abs(dollarChange).toFixed(2)}`;
+            return (
+              <Link
+                className="mover-card mover-widget"
+                key={asset.mint}
+                href={`/stock/${encodeURIComponent(asset.mint)}`}
+              >
+                <div className="mover-widget-header">
+                  <strong className="mover-widget-price">
+                    {money(asset.priceUsd)}
+                  </strong>
+                  <TriangleIcon
+                    size={20}
+                    aria-hidden="true"
+                    className={`mover-widget-triangle ${
+                      isPositive
+                        ? "positive"
+                        : isNegative
+                          ? "negative"
+                          : "neutral"
+                    }`}
+                  />
+                </div>
+                <div className="mover-widget-content">
+                  <span
+                    className={`mover-widget-delta ${
+                      isPositive
+                        ? "positive"
+                        : isNegative
+                          ? "negative"
+                          : "neutral"
+                    }`}
+                  >
+                    {dollarChangeLabel}
+                  </span>
+                  <Change value={asset.change24hPct} />
+                </div>
+                <div className="mover-widget-footer">
+                  <AssetAvatar asset={asset} />
+                  <div className="mover-widget-identity">
+                    <span className="mover-widget-symbol">{asset.symbol}</span>
+                    <span className="mover-widget-name">
+                      {asset.name.replace(/ xStock$/i, "")}
+                    </span>
+                  </div>
+                </div>
+              </Link>
+            );
+          })}
         </div>
       ) : loading ? (
         <div
@@ -212,7 +262,6 @@ export function MarketHeadlines() {
     <section className="panel discover-news">
       <div className="news-rail-heading">
         <div>
-          <span className="eyebrow">In the headlines</span>
           <h3>Market news</h3>
         </div>
         <Newspaper size={19} className="muted" aria-hidden="true" />

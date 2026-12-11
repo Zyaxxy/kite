@@ -1,23 +1,19 @@
 import React, { useMemo, useState } from "react";
 import {
   FlatList,
-  Linking,
   Pressable,
   RefreshControl,
   Text,
   TextInput,
   View,
 } from "react-native";
-import type { BackpackSecurity, MarketAsset } from "@kite/sdk";
+import type { MarketAsset } from "@kite/sdk";
 import { AssetRow, MarketStatus } from "../components/Market";
 import { EmptyState, FilterRow } from "../components/Primitives";
-import { IconArrowUpRight, IconChevronRight } from "../components/Icons";
+import { IconChevronRight } from "../components/Icons";
 import { useKite } from "../state/KiteProvider";
 import { useTheme } from "../theme";
 
-type Entry =
-  | { kind: "asset"; asset: MarketAsset }
-  | { kind: "security"; security: BackpackSecurity };
 const FILTERS = [
   "All assets",
   "Top gainers",
@@ -26,7 +22,6 @@ const FILTERS = [
   "With prices",
   "xStocks",
   "PreStocks",
-  "Backpack",
   "ETFs",
 ] as const;
 export function ExploreScreen({
@@ -42,11 +37,10 @@ export function ExploreScreen({
   const { market, watchlist, loading, refresh, error } = useKite();
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("All assets");
-  const [linkError, setLinkError] = useState("");
   const entries = useMemo(() => {
     const search = query.trim().toLowerCase();
     const matches = (value: string) => value.toLowerCase().includes(search);
-    const assets = (market?.assets ?? [])
+    return (market?.assets ?? [])
       .filter((asset) => {
         if (watchlistOnly && !watchlist.includes(asset.mint)) return false;
         if (
@@ -72,7 +66,6 @@ export function ExploreScreen({
         if (filter === "xStocks" && asset.issuer !== "xstocks") return false;
         if (filter === "PreStocks" && asset.issuer !== "prestocks")
           return false;
-        if (filter === "Backpack" && asset.issuer !== "backpack") return false;
         if (filter === "ETFs" && asset.kind !== "etf") return false;
         return matches(
           `${asset.symbol} ${asset.name} ${asset.underlyingSymbol} ${asset.mint}`,
@@ -95,29 +88,9 @@ export function ExploreScreen({
           a.name.localeCompare(b.name)
         );
       });
-    const result: Entry[] = assets.map((asset) => ({ kind: "asset", asset }));
-    if (filter === "Backpack" && !watchlistOnly) {
-      const executable = new Set(
-        (market?.assets ?? [])
-          .filter((asset) => asset.issuer === "backpack")
-          .map((asset) => asset.mint),
-      );
-      result.push(
-        ...(market?.backpackSecurities ?? [])
-          .filter(
-            (security) =>
-              (!security.solanaMint || !executable.has(security.solanaMint)) &&
-              matches(
-                `${security.symbol} ${security.name} ${security.underlyingSymbol}`,
-              ),
-          )
-          .map((security) => ({ kind: "security" as const, security })),
-      );
-    }
-    return result;
   }, [market, watchlist, watchlistOnly, filter, query]);
   return (
-    <FlatList<Entry>
+    <FlatList<MarketAsset>
       style={ui.screen}
       contentContainerStyle={[ui.content, { gap: 0 }]}
       keyboardShouldPersistTaps="handled"
@@ -125,54 +98,10 @@ export function ExploreScreen({
       maxToRenderPerBatch={12}
       windowSize={7}
       data={entries}
-      keyExtractor={(entry) =>
-        entry.kind === "asset"
-          ? `asset:${entry.asset.mint}`
-          : `security:${entry.security.id}`
-      }
-      renderItem={({ item }) =>
-        item.kind === "asset" ? (
-          <AssetRow asset={item.asset} onPress={() => onAsset(item.asset)} />
-        ) : (
-          <View
-            style={{
-              paddingVertical: 16,
-              borderBottomWidth: 1,
-              borderColor: colors.line,
-              gap: 8,
-            }}
-          >
-            <View style={ui.between}>
-              <View style={{ flex: 1, gap: 4 }}>
-                <Text style={ui.label}>{item.security.symbol}</Text>
-                <Text style={ui.small} numberOfLines={1}>
-                  {item.security.name}
-                </Text>
-              </View>
-              <Text style={ui.small}>Discovery only</Text>
-            </View>
-            <Text style={ui.small}>
-              No transferable, supported Solana token is available in Kite.
-            </Text>
-            <Pressable
-              accessibilityRole="link"
-              accessibilityLabel={`Trade ${item.security.name} on Backpack Exchange`}
-              onPress={() => {
-                const url = `https://backpack.exchange/trade/${encodeURIComponent(item.security.underlyingSymbol)}_USDC`;
-                void Linking.openURL(url).catch(() =>
-                  setLinkError("Backpack could not open. Please try again."),
-                );
-              }}
-              style={{ minHeight: 44, flexDirection: "row", alignItems: "center", gap: 4 }}
-            >
-              <Text style={[ui.small, { color: colors.accent }]}>
-                Trade on Backpack (External CEX)
-              </Text>
-              <IconArrowUpRight color={colors.accent} size={13} />
-            </Pressable>
-          </View>
-        )
-      }
+      keyExtractor={(asset) => `asset:${asset.mint}`}
+      renderItem={({ item }) => (
+        <AssetRow asset={item} onPress={() => onAsset(item)} />
+      )}
       refreshControl={
         <RefreshControl
           refreshing={loading}
@@ -206,19 +135,7 @@ export function ExploreScreen({
             clearButtonMode="while-editing"
           />
           <FilterRow options={FILTERS} selected={filter} onSelect={setFilter} />
-          {filter === "Backpack" ? (
-            <Text style={ui.small}>
-              Backpack securities use a separate issuer catalog. Only supported
-              Solana mints can open an investment page; all other listings
-              remain discovery only.
-            </Text>
-          ) : null}
           <MarketStatus />
-          {linkError ? (
-            <Text accessibilityRole="alert" style={[ui.small, ui.negative]}>
-              {linkError}
-            </Text>
-          ) : null}
           <View style={ui.between}>
             <Text style={ui.small}>
               {entries.length} {entries.length === 1 ? "asset" : "assets"}

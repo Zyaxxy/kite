@@ -1,18 +1,37 @@
 import Link from "next/link";
 
-export function KiteGlyph({ className = "" }: { className?: string }) {
+export function KiteGlyph({
+  className = "",
+  width = 28,
+  height = 22,
+  fill = "currentColor",
+}: {
+  className?: string;
+  width?: number;
+  height?: number;
+  fill?: string;
+}) {
   return (
     <svg
       className={className}
-      width="30"
-      height="34"
-      viewBox="0 0 30 34"
+      width={width}
+      height={height}
+      viewBox="0 0 28 22"
       fill="none"
       aria-hidden="true"
     >
-      <path d="M15 1L29 13L15 28L1 13L15 1Z" fill="currentColor" />
-      <path d="M15 1V28M1 13H29" stroke="var(--bg)" strokeWidth="1.5" />
-      <path d="M15 28L20 33" stroke="currentColor" strokeWidth="1.5" />
+      <path
+        d="M2 6.5C7.5 1.5 16.5 1.2 25.5 4.2C20.2 6.2 15.2 7.8 9.5 8.5C6.2 8.9 3.6 8.1 2 6.5Z"
+        fill={fill}
+      />
+      <path
+        d="M5.5 11.2C11.2 8.2 19.2 8.2 26.5 10.6C21.8 12.6 16.5 13.8 11.2 13.8C8.4 13.8 6.6 12.8 5.5 11.2Z"
+        fill={fill}
+      />
+      <path
+        d="M8.5 15.2C11.8 14.4 16.2 14.8 19.5 16.5C17.2 19.4 12.8 20.8 9.2 19.6C7.6 19.1 7.1 16.8 8.5 15.2Z"
+        fill={fill}
+      />
     </svg>
   );
 }
@@ -20,9 +39,7 @@ export function Brand() {
   return (
     <Link href="/" className="kite-brand" aria-label="Kite home">
       <KiteGlyph />
-      <span>
-        kite<span className="brand-period">.</span>
-      </span>
+      <span>Kite</span>
     </Link>
   );
 }

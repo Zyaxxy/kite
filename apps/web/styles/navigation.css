@@ -33,39 +33,39 @@
   width: fit-content;
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 5px 10px;
-  border-radius: 40px;
+  gap: 6px;
+  padding: 4px;
+  border-radius: var(--radius-panel);
   background: var(--surface);
   border: 1px solid var(--line);
 }
 .navigation-pill .kite-brand {
   display: inline-flex;
-  gap: 7px;
+  gap: 8px;
 }
 .navigation-pill .kite-brand > span {
   font-size: 20px;
 }
 .navigation-pill .kite-brand > svg {
-  width: 20px;
-  height: 24px;
+  width: 24px;
+  height: 19px;
 }
 .navigation-core .kite-brand {
   display: flex;
   align-items: center;
-  gap: 6px;
-  margin-right: 2px;
+  gap: 10px;
+  margin-right: 4px;
   font-family: var(--font-nav);
 }
 .navigation-core .kite-brand > span {
-  font-size: 22px;
-  letter-spacing: -0.06em;
-  line-height: 1;
+  font-size: 24px;
+  letter-spacing: -1px;
+  line-height: 28px;
   font-weight: 700;
 }
 .navigation-core .kite-brand > svg {
-  width: 18px;
-  height: 21px;
+  width: 28px;
+  height: 22px;
 }
 .primary-navigation {
   display: flex;
@@ -79,8 +79,8 @@
   justify-content: center;
   gap: 7px;
   min-height: var(--control-height-compact);
-  padding: 8px 12px;
-  border-radius: 24px;
+  padding: 8px 13px;
+  border-radius: 6px;
   color: var(--muted);
   background: transparent;
   font-size: var(--text-small);
@@ -94,11 +94,11 @@
 .primary-nav-link:hover,
 .primary-nav-link[data-popup-open] {
   color: var(--ink);
-  background: var(--raised);
+  background: var(--paper);
 }
 .primary-nav-link.active {
-  color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 8%, transparent);
+  color: var(--accent-ink);
+  background: var(--accent);
 }
 .workspace-header-actions {
   display: flex;
@@ -112,7 +112,7 @@
   padding: 3px;
   gap: 2px;
   border: 1px solid var(--line);
-  border-radius: 24px;
+  border-radius: var(--radius-control);
   background: var(--surface);
 }
 .theme-option {
@@ -120,7 +120,7 @@
   place-items: center;
   width: 32px;
   height: 30px;
-  border-radius: 50%;
+  border-radius: 5px;
   background: transparent;
   color: var(--muted);
   transition:
@@ -131,8 +131,8 @@
   color: var(--ink);
 }
 .theme-option[data-pressed] {
-  color: var(--accent);
-  background: var(--raised);
+  color: var(--accent-ink);
+  background: var(--accent);
 }
 .landing-nav-actions {
   display: flex;
@@ -143,14 +143,18 @@
   display: flex;
   gap: 10px;
   align-items: center;
-  min-height: 32px;
+  min-height: 36px;
+  padding: 6px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
   font-family: var(--font-nav);
-  background: transparent;
+  background: var(--paper);
   color: var(--muted);
   font-size: var(--text-caption);
 }
 .header-search:hover {
   color: var(--ink);
+  border-color: var(--line-strong, var(--line));
 }
 .header-search kbd {
   font-family: inherit;
@@ -162,26 +166,28 @@
 .account-trigger {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   font-family: var(--font-nav);
-  background: transparent;
-  border-radius: 28px;
-  min-height: 36px;
-  padding: 3px 8px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  min-height: 38px;
+  padding: 4px 10px 4px 6px;
 }
 .account-trigger:hover {
-  background: var(--surface);
+  background: var(--paper);
+  border-color: var(--line-strong, var(--line));
 }
 .account-avatar {
-  width: 34px;
-  height: 34px;
+  width: 30px;
+  height: 30px;
   flex-shrink: 0;
-  border-radius: 50%;
+  border-radius: 6px;
   display: grid;
   place-items: center;
-  background: color-mix(in srgb, var(--accent) 12%, var(--surface));
-  color: var(--accent);
-  border: 1px solid color-mix(in srgb, var(--accent) 22%, var(--line));
+  background: var(--accent);
+  color: var(--accent-ink);
+  border: 1px solid transparent;
 }
 .account-trigger-copy {
   display: flex;
@@ -219,9 +225,9 @@
   max-width: calc(100vw - 24px);
   max-height: var(--available-height);
   overflow-y: auto;
-  background: var(--surface);
+  background: var(--paper, var(--surface));
   border: 1px solid var(--line);
-  border-radius: 20px;
+  border-radius: var(--radius-panel);
   padding: 8px;
   box-shadow: var(--shadow-float);
   transform-origin: var(--transform-origin);
@@ -363,8 +369,8 @@
     font-size: 22px;
   }
   .navigation-core .kite-brand > svg {
-    width: 20px;
-    height: 24px;
+    width: 24px;
+    height: 19px;
   }
   .kite-workspace .workspace-main {
     padding: var(--space-6) var(--space-6) 0;

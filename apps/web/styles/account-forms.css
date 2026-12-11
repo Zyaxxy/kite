@@ -123,7 +123,7 @@
   border: 1px solid var(--line);
   border-radius: var(--radius-control);
   padding: 17px;
-  background: var(--bg);
+  background: var(--paper);
   margin-bottom: 10px;
 }
 .amount-field input {
@@ -153,9 +153,9 @@
   flex: 1;
   padding: 8px;
   min-height: var(--control-height-compact);
-  background: var(--raised);
+  background: var(--paper);
   border: 1px solid var(--line);
-  border-radius: 7px;
+  border-radius: var(--radius-control);
   font-size: var(--text-micro);
   color: var(--muted);
 }
@@ -190,7 +190,7 @@
 .form-field input {
   width: 100%;
   border: 1px solid var(--line);
-  background: var(--bg);
+  background: var(--paper);
   border-radius: var(--radius-control);
   padding: 12px;
   color: var(--ink);

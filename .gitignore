@@ -19,12 +19,13 @@ target
 .expo/
 apps/mobile/android/
 apps/mobile/ios/
-
+.agents/
 .kite-collections/
 .kite-investment-worker/
 .kite-investments/
 .kite-cache/
-
+skills-lock.json
+.21st
 .kite-investing-state/
 .kite-worker-state/
 .kite-executor-keypair.json

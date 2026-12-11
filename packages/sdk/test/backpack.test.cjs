@@ -4,7 +4,7 @@ const {
   parseBackpackSecurities,
   getBackpackCatalog,
 } = require("../dist/backpack");
-const { getMainnetCatalog, getMainnetMarkets } = require("../dist/markets");
+const { getMainnetCatalog } = require("../dist/markets");
 const { hasCompleteIssuerCatalogs } = require("../dist/trading");
 const mint = "SPCXxcqXj6e5dJDVNovHN8744zkbhM2bYudU45BimGb";
 const session = {
@@ -168,7 +168,7 @@ test("new-format snapshots require Backpack mappings before unknown-token trade 
   assert.equal(hasCompleteIssuerCatalogs(snapshot), true);
 });
 
-test("only transfer-enabled tokens enter issuer pricing and catalog snapshots retain separate discovery", async () => {
+test("mainnet catalog discovery no longer queries Backpack securities", async () => {
   const requests = [];
   const fetcher = async (input) => {
     const url = String(input);
@@ -177,29 +177,9 @@ test("only transfer-enabled tokens enter issuer pricing and catalog snapshots re
       return json({ nodes: [], page: { hasNextPage: false } });
     if (url.endsWith("/products")) return new Response("");
     if (url.endsWith("/api/metrics")) return json({ metrics: [] });
-    if (url.endsWith("/securities"))
-      return json([security, { ...security, asset: "AAPL.US", name: "Apple" }]);
-    if (url.endsWith("/assets")) return json([mapping]);
-    if (url.endsWith("/markets")) return json([]);
-    if (url.includes("/tokens/v2/"))
-      return json([{ id: mint, usdPrice: 99, decimals: 6 }]);
     return json({});
   };
   const catalog = await getMainnetCatalog({ fetcher });
-  assert.equal(catalog.backpackSecurities.length, 2);
-  assert.equal(catalog.assets.length, 1);
-  assert.equal(catalog.assets[0].issuer, "backpack");
-  assert.equal(
-    catalog.assets[0].kind,
-    "unknown",
-    "security catalog does not classify equities versus ETFs",
-  );
-  const result = await getMainnetMarkets({ catalog, fetcher });
-  assert.equal(result.assets[0].priceUsd, 99);
-  assert.equal(result.backpackSecurities.length, 2);
-  assert.ok(
-    requests
-      .filter((url) => url.includes("jup.ag"))
-      .every((url) => !url.includes("backpack:") && !url.includes("AAPL.US")),
-  );
+  assert.equal(catalog.backpackSecurities, undefined);
+  assert.ok(requests.every((url) => !url.includes("api.backpack.exchange")));
 });

@@ -1,19 +1,19 @@
 "use client";
 import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
-import { KiteProvider } from "../components/kite/State";
+
 const WalletProviders = dynamic(() => import("./wallet-providers"), {
   ssr: false,
   loading: () => (
     <main className="system-screen" aria-busy="true">
       <section>
-        <p className="eyebrow">KITE</p>
         <h1>Opening your workspace.</h1>
         <p className="muted">Connecting your market and wallet tools.</p>
       </section>
     </main>
   ),
 });
+
 export function Providers({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const path = pathname || "";
@@ -33,9 +33,5 @@ export function Providers({ children }: { children: React.ReactNode }) {
     path.startsWith("/basket/") ||
     path.startsWith("/creators/");
 
-  return (
-    <KiteProvider>
-      {isWorkspace ? <WalletProviders>{children}</WalletProviders> : children}
-    </KiteProvider>
-  );
+  return isWorkspace ? <WalletProviders>{children}</WalletProviders> : <>{children}</>;
 }

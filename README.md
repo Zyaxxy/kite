@@ -1,15 +1,17 @@
 # Kite
 
-Kite is a self-custody interface for tokenized equities on Solana. Investors can explore thematic baskets, buy their constituent tokens into their own wallets, and configure recurring investments in a separate devnet demonstration. Web and native mobile share `@kite/sdk`.
+**Auto-invest in tokenized US stocks without locking money upfront—and pause automatically when the market turns bad.**
+
+Kite is a self-custody interface for tokenized equities on Solana. Investors can research markets, buy 2–12 asset stock baskets directly into their own wallets on mainnet, and run vaultless recurring plans where funds stay in your wallet until an installment clears and Kite Guard holds buys during bad market conditions (above your price cap or around unreliable corporate-action windows). Web and native mobile share `@kite/sdk`.
 
 Mainnet spot trading uses live issuer catalogs and Jupiter routes. Paper trading starts with $10,000 of device-local virtual cash. Automated wallet recurring remains **devnet only**; its KUSD and test stock tokens are not real investments.
 
 ## Applications and packages
 
-- **`apps/web`** — Next.js App Router, Privy and Solana Wallet Adapter. Recurring-led discovery, markets, stock research, basket purchases, creator publishing, portfolio and activity.
+- **`apps/web`** — Next.js App Router, Privy and Solana Wallet Adapter. Editorial landing experience with an interactive isometric Market Hub (with Web Audio sound controls), recurring-led discovery, markets, stock & RWA research, CoinGecko pool telemetry & DCA backtesting, 2–12 asset basket purchases, creator publishing, portfolio and activity.
 - **`apps/mobile`** — Expo / React Native with a native welcome screen and Explore, Subscriptions, Portfolio and Activity navigation. Android uses Mobile Wallet Adapter for on-device signing, including basket bundles and devnet subscription management. iOS and Expo web support browsing and paper investing; native wallet signing is unavailable there. Trading and authentication do not redirect to the website.
-- **`packages/sdk`** — Shared market data, research types, paper accounting, basket allocation, Jupiter composition, wallet policy, recurring transport and Subscriptions codecs. Native exports keep server-only dependencies out of the app.
-- **`packages/anchor`** — The devnet `kite_guard` program for bounded recurring test-token collection and delivery through official Solana Subscriptions. This is separate from mainnet Jupiter trading.
+- **`packages/sdk`** — Shared market data, CoinGecko RWA & Onchain Solana DEX pool client, KiteDCA execution guard engine, research types, paper accounting, basket allocation, Jupiter composition, wallet policy, recurring transport and Subscriptions codecs. Native exports keep server-only dependencies out of the app.
+- **`packages/anchor`** — The devnet `kite_guard` program for bounded recurring test-token collection and delivery through official Solana Subscriptions, plus on-chain guard policy instructions (`configure_guard_policy`, `set_guard_paused`, `record_guarded_fill`) with synced SDK IDL (`packages/sdk/src/guard/`), awaiting devnet binary rebuild and upgrade. This is separate from mainnet Jupiter trading.
 
 ## Run locally
 
@@ -47,17 +49,26 @@ The complete templates are [web `.env.example`](apps/web/.env.example) and [mobi
 | `CREATOR_AUTH_SECRET`                                     | Server               | 32+ character creator challenge authorization secret                           |
 | `KITE_SITE_URL`                                           | Server               | Canonical public HTTPS origin for metadata and Actions                         |
 | `KITE_ALLOWED_ORIGINS`                                    | Server               | Exact allowed browser API origins, including Expo web when used                |
+| `PYTH_API_KEY`                                            | Server               | Hermes real-time equity oracle reference feeds                                 |
+| `COINGECKO_API_KEY`, `COINGECKO_BASE_URL`                 | Server               | CoinGecko RWA markets, issuer catalogs, cross-venue tickers & onchain pools    |
 | `NEXT_PUBLIC_SOLANA_RPC_URL`, `NEXT_PUBLIC_SOLANA_WS_URL` | Public web config    | Browser-safe mainnet endpoints                                                 |
 | `NEXT_PUBLIC_PRIVY_APP_ID`                                | Public web config    | Privy application identifier; its app secret stays server-side                 |
 | `EXPO_PUBLIC_API_BASE_URL`                                | Public mobile config | Reachable API origin                                                           |
 
 Only deliberately public configuration belongs in `NEXT_PUBLIC_*` or `EXPO_PUBLIC_*`. Keep provider secrets, private keys, creator codes and keeper credentials on the server. Native apps send no browser Origin header; browser requests use the configured origin allowlist. Do not expose the privileged collector through the development API tunnel.
 
-## Investing and research
+## Investing, CoinGecko RWA telemetry & research
 
-The catalog combines xStocks, PreStocks and Backpack Securities discovery. A listing is tradable only when its Solana mint and available route meet the server's checks. Exchange-only or ambiguous Backpack listings remain discovery-only; catalog membership does not prove liquidity.
+The catalog combines xStocks, PreStocks and CoinGecko RWA issuer discovery (including Ondo tokenized equities, commodities, ETFs and pre-IPO assets) into Solana-native category filters (`All assets`, `xStocks`, `Ondo RWAs`, `Commodities`, `ETFs`, `Pre-IPO`, `Saved`). A listing is tradable only when its Solana mint and available Jupiter route meet the server's checks; catalog membership alone does not prove liquidity.
 
-Research includes available company profiles, historical OHLCV charts, technical indicators, financial statements, news and corporate events. Sources include Yahoo Finance, Wikipedia, Google News RSS and Pyth equity reference feeds. Market Pulse derives breadth and leaderboards from observed asset data. Missing or stale data is displayed explicitly.
+Research includes available company profiles, historical OHLCV charts, technical indicators, financial statements, news and corporate events. Sources include CoinGecko (`/rwas/*`, `/coins/markets`, `/onchain/networks/solana/*` with public GeckoTerminal fallback), Yahoo Finance, Wikipedia, Google News RSS and Pyth equity reference feeds. On each asset page, the **RWA Insights & Execution Guard** panel surfaces:
+
+- **Top Solana DEX pools & 72h hourly OHLCV** — Live pool TVL, 24h volume and on-chain price action from CoinGecko Onchain / GeckoTerminal.
+- **Cross-venue RWA tickers** — Fair-price comparison across CoinGecko venues alongside fair-price premium/discount in basis points.
+- **KiteDCA & Spot Pre-Flight Guard** — Fail-closed execution check combining a fair-price waterfall (Pyth -> CoinGecko -> Kraken -> Yahoo), configurable premium caps (1% / 3% / 5% with 80% deferral hysteresis), 00:30 UTC post-ex-date corporate-action pause windows and Token-2022 `1e9` scaled-UI-amount multiplier checks.
+- **30-Day Naive vs. Guarded DCA Backtest** — Simulates historical daily or weekly DCA over CoinGecko / Solana pool OHLCV candles to measure skipped high-premium legs and cost-basis delta.
+
+Market Pulse derives breadth and leaderboards from observed asset data. Missing or stale data is displayed explicitly.
 
 Paper mode supports single assets, swaps, baskets and recurring plans without seeded holdings. Paper installments run while the application is open and do not backfill missed intervals. Paper cash, holdings and activity are device-local simulations.
 
@@ -69,7 +80,7 @@ Basket definitions allocate funding in integer base units using the Largest Rema
 
 - Baskets with up to three assets use one transaction or return an actionable size/route error.
 - Four-asset baskets attempt a single transaction first, then a bundle when needed.
-- Larger baskets use two or three ordered V0 transactions through Jito, subject to actual route limits. The custom builder accepts 2–8 assets; that range is not a guarantee that every route will fit.
+- Larger baskets use two to five ordered transactions of the negotiated version through Jito, subject to actual route limits. The custom builder accepts 2–12 assets; that range is not a guarantee that every route will fit.
 
 The review shows funding amounts, output floors, fees, transaction count and the final-transaction tip. Every transaction is simulated separately. One wallet signing session approves the complete ordered bundle; the app persists the signed payload before submission and recovers an uncertain response without rebuilding or individually broadcasting its transactions. An accepted bundle ID is pending, not proof of a purchase. Success requires successful confirmed or finalized receipts for every signature in the same slot.
 
@@ -77,7 +88,7 @@ The review shows funding amounts, output floors, fees, transaction count and the
 
 ## Creator baskets
 
-`/basket/builder` creates private 2–8 asset allocations. Publishing requires a connected wallet, a configured multi-use invite code and a signed, expiring challenge tied to the exact allocation and site origin. The server consumes the challenge nonce once and stores immutable published versions in Redis. Private drafts remain available when publishing is unconfigured.
+`/basket/builder` creates private 2–12 asset allocations. Publishing requires a connected wallet, a configured multi-use invite code and a signed, expiring challenge tied to the exact allocation and site origin. The server consumes the challenge nonce once and stores immutable published versions in Redis. Private drafts remain available when publishing is unconfigured.
 
 Creator statistics come from confirmed, deduplicated execution receipts; self-referrals are excluded. Mainnet USDC volume earns one point per complete $100, and the formula reserves 100 points per active mainnet subscriber. Mainnet recurring is disabled, so devnet subscriber and test-volume figures are shown separately and earn no mainnet points. Quotes, unsigned Actions and page views do not create investment activity.
 
@@ -110,6 +121,8 @@ The collector's GET and POST endpoints require a bearer secret. `scripts/bot.ts`
 | `/api/actions/baskets/{id}`                         | GET, POST, OPTIONS | Devnet recurring Solana Action                                  |
 | `/api/actions/buy-baskets/{id}`                     | GET, POST, OPTIONS | One-time mainnet USDC basket purchase Action                     |
 | `/api/research`, `/api/news`                        | GET                | Stock research and news                                         |
+| `/api/rwa/pools`                                    | GET                | CoinGecko Solana DEX pools, 72h OHLCV, RWA tickers & Guard check |
+| `/api/rwa/backtest`                                 | POST               | 30-day Naive vs. Guarded DCA backtest on CoinGecko/pool candles |
 | `/api/faucet`                                       | GET, POST          | Configured devnet test-funding availability and claims          |
 | `/api/health`                                       | GET                | Service health                                                  |
 

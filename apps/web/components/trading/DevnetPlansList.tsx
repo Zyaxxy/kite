@@ -349,12 +349,17 @@ export function DevnetPlansList({
         <button
           type="button"
           className="btn ghost small"
+          aria-label="Refresh plans"
+          title="Refresh plans"
           onClick={fetchPlans}
           disabled={loading}
           style={{ display: "flex", alignItems: "center", gap: 6 }}
         >
-          <RefreshCw size={13} className={loading ? "spin" : ""} />
-          {loading ? "Checking…" : "Refresh"}
+          <RefreshCw
+            size={13}
+            className={loading ? "spin" : ""}
+            aria-hidden="true"
+          />
         </button>
       </div>
 
@@ -362,11 +367,11 @@ export function DevnetPlansList({
         <div
           className="notice"
           style={{
-            borderColor: "var(--color-emerald-500, #10b981)",
-            backgroundColor: "rgba(16, 185, 129, 0.08)",
+            borderColor: "var(--up)",
+            backgroundColor: "color-mix(in srgb, var(--up) 8%, var(--surface))",
           }}
         >
-          <CheckCircle2 size={16} style={{ color: "#10b981" }} />
+          <CheckCircle2 size={16} style={{ color: "var(--up)" }} />
           <div>
             <p style={{ margin: 0, fontWeight: 500 }}>{actionSuccess}</p>
             {actionExplorerUrl && (
@@ -462,6 +467,10 @@ export function DevnetPlansList({
                   <img
                     src={target.logo}
                     alt={target.name}
+                    width={36}
+                    height={36}
+                    loading="lazy"
+                    decoding="async"
                     style={{
                       width: 36,
                       height: 36,
@@ -623,8 +632,8 @@ export function DevnetPlansList({
               <div
                 className="notice"
                 style={{
-                  borderColor: "var(--down, #ef4444)",
-                  backgroundColor: "rgba(239, 68, 68, 0.08)",
+                  borderColor: "var(--down)",
+                  backgroundColor: "color-mix(in srgb, var(--down) 8%, var(--surface))",
                   display: "flex",
                   flexDirection: "column",
                   gap: 12,
@@ -636,7 +645,7 @@ export function DevnetPlansList({
                   <AlertCircle
                     size={18}
                     style={{
-                      color: "var(--down, #ef4444)",
+                      color: "var(--down)",
                       flexShrink: 0,
                       marginTop: 2,
                     }}
@@ -678,8 +687,8 @@ export function DevnetPlansList({
                     className="btn secondary small"
                     onClick={() => handleRevoke(plan.address)}
                     style={{
-                      borderColor: "var(--down, #ef4444)",
-                      color: "var(--down, #ef4444)",
+                      borderColor: "var(--down)",
+                      color: "var(--down)",
                     }}
                   >
                     Confirm revocation

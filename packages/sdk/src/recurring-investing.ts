@@ -73,6 +73,8 @@ export interface RecurringInvestmentPlan {
   schedule: RecurringInvestmentSchedule;
   permission: RecurringInvestmentPermissionWindow;
   slippageBps: number;
+  /** Optional KiteDCA fair-price premium cap in basis points (e.g. 300 = 3%). */
+  maxPremiumBps?: number;
   status: "draft" | "active" | "paused" | "revoked" | "completed";
   createdAt: number;
 }
@@ -87,10 +89,21 @@ export interface RecurringInvestmentReceipt {
   explorerUrl?: string;
   error?: string;
   feeLamports?: number;
+  guardDecision?: {
+    status: string;
+    reason: string;
+    premiumBps: number | null;
+    fairPriceUsd: number | null;
+    fairPriceSource: string | null;
+    checkedAt: string;
+  };
   outputs?: {
     mint: string;
     symbol: string;
     amountUnits: string;
+    rawAmountUnits?: string;
+    scaledAmountUnits?: string;
+    uiMultiplierE9?: string;
     decimals: number;
   }[];
   updatedAt: number;

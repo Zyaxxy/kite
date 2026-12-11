@@ -14,14 +14,10 @@
   position: relative;
   overflow: hidden;
   min-height: 242px;
-  border: 1px solid color-mix(in srgb, var(--accent) 18%, transparent);
-  background: radial-gradient(
-    ellipse at 95% 0%,
-    color-mix(in srgb, var(--surface) 20%, var(--accent)),
-    color-mix(in srgb, var(--surface) 70%, var(--line)) 44%,
-    var(--bg) 75%
-  );
-  border-radius: 20px;
+  border: 1px solid #375b50;
+  background: linear-gradient(135deg, #073026 0%, #052b22 100%);
+  color: #f9fffa;
+  border-radius: var(--radius-panel);
   padding: 29px 30px;
   display: flex;
   align-items: center;
@@ -32,7 +28,7 @@
   max-width: 60%;
 }
 .hero-copy .eyebrow {
-  color: color-mix(in srgb, var(--muted) 50%, var(--accent));
+  color: var(--lime-pill);
   margin-bottom: 13px;
 }
 .hero-copy h2 {
@@ -40,17 +36,25 @@
   line-height: 1.13;
   letter-spacing: -0.05em;
   max-width: 360px;
+  color: #f9fffa;
 }
 .hero-copy p:not(.eyebrow) {
-  color: color-mix(in srgb, var(--muted) 80%, var(--ink));
+  color: #d9e9e1;
   font-size: var(--text-small);
   max-width: 280px;
   margin: 12px 0 22px;
   line-height: 1.7;
 }
+.discovery-hero .btn {
+  background: var(--lime);
+  color: #042b23;
+}
+.discovery-hero .btn:hover:not(:disabled) {
+  background: var(--lime-pill);
+}
 .orbit-art {
   width: 360px;
-  stroke: color-mix(in srgb, var(--accent) 85%, var(--ink));
+  stroke: rgba(126, 229, 135, 0.55);
   stroke-width: 0.75;
   position: absolute;
   right: -48px;
@@ -59,19 +63,19 @@
   opacity: 0.75;
 }
 .orbit-core {
-  fill: color-mix(in srgb, var(--accent) 18%, transparent);
-  stroke: var(--accent);
+  fill: rgba(126, 229, 135, 0.14);
+  stroke: var(--lime-pill);
   stroke-width: 1.2;
 }
 .orbit-dot {
-  fill: var(--accent);
+  fill: var(--lime-pill);
   stroke: none;
 }
 .hero-tag {
   position: absolute;
   bottom: 17px;
   right: 21px;
-  color: color-mix(in srgb, var(--muted) 40%, var(--ink));
+  color: #93aaa0;
   font-size: 9px;
   letter-spacing: 0.14em;
 }
@@ -200,11 +204,7 @@
   position: relative;
   overflow: hidden;
   height: 136px;
-  background: radial-gradient(
-    ellipse at 40% 100%,
-    color-mix(in srgb, var(--surface) 30%, var(--line)),
-    color-mix(in srgb, var(--surface) 15%, var(--bg))
-  );
+  background: radial-gradient(ellipse at 40% 100%, #0d3d31, #052b22);
 }
 .basket-art .orbit-art {
   width: 230px;
@@ -214,32 +214,32 @@
   transform: rotate(-14deg);
 }
 .basket-art.art-1 {
-  background: radial-gradient(ellipse at 40% 100%, #313644, #1b212b);
+  background: radial-gradient(ellipse at 40% 100%, #114335, #073026);
 }
 .art-1 .orbit-art {
-  stroke: #a9bddc;
+  stroke: #d7e8df;
   transform: rotate(25deg);
 }
 .art-1 .orbit-core {
-  fill: color-mix(in srgb, #a9bddc 10%, transparent);
-  stroke: #a9bddc;
+  fill: rgba(215, 232, 223, 0.12);
+  stroke: #d7e8df;
 }
 .art-1 .orbit-dot {
-  fill: #a9bddc;
+  fill: #7ee587;
 }
 .basket-art.art-2 {
-  background: radial-gradient(ellipse at 40% 100%, #403529, #29231b);
+  background: radial-gradient(ellipse at 40% 100%, #194c3d, #062b22);
 }
 .art-2 .orbit-art {
-  stroke: #dec396;
+  stroke: #7ee587;
   transform: rotate(60deg);
 }
 .art-2 .orbit-core {
-  fill: color-mix(in srgb, #dec396 10%, transparent);
-  stroke: #dec396;
+  fill: rgba(126, 229, 135, 0.12);
+  stroke: #7ee587;
 }
 .art-2 .orbit-dot {
-  fill: #dec396;
+  fill: #fff5e5;
 }
 .basket-card-body {
   padding: 17px;
@@ -303,22 +303,22 @@
   min-height: var(--control-height-compact);
   font-size: var(--text-caption);
   padding: 7px 12px;
-  border-radius: 8px;
+  border-radius: var(--radius-badge);
   background: transparent;
   color: var(--muted);
   border: 1px solid transparent;
 }
 .filter-tabs button.active {
-  color: var(--ink);
-  background: var(--raised);
-  border-color: var(--line);
+  color: var(--accent-ink);
+  background: var(--accent);
+  border-color: var(--accent);
 }
 .market-input {
   min-height: var(--control-height);
   display: flex;
   align-items: center;
   gap: 8px;
-  background: var(--surface);
+  background: var(--paper);
   border: 1px solid var(--line);
   border-radius: var(--radius-control);
   padding: 8px 12px;

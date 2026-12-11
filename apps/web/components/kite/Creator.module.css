@@ -149,7 +149,7 @@
 }
 .selected {
   background: var(--accent);
-  color: var(--accent-ink, #172318);
+  color: var(--accent-ink, #ffffff);
   border-color: var(--accent);
 }
 .preview {

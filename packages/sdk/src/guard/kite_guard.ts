@@ -84,6 +84,103 @@ export type KiteGuard = {
       "args": []
     },
     {
+      "name": "configureGuardPolicy",
+      "discriminator": [
+        94,
+        17,
+        43,
+        115,
+        22,
+        114,
+        107,
+        160
+      ],
+      "accounts": [
+        {
+          "name": "owner",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "plan",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  108,
+                  97,
+                  110,
+                  95,
+                  118,
+                  50
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "plan.owner",
+                "account": "plan"
+              },
+              {
+                "kind": "account",
+                "path": "plan.fundingMint",
+                "account": "plan"
+              },
+              {
+                "kind": "account",
+                "path": "plan.nonce",
+                "account": "plan"
+              }
+            ]
+          }
+        },
+        {
+          "name": "guardPolicy",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  103,
+                  117,
+                  97,
+                  114,
+                  100,
+                  95,
+                  112,
+                  111,
+                  108,
+                  105,
+                  99,
+                  121
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "plan"
+              }
+            ]
+          }
+        },
+        {
+          "name": "systemProgram",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "maxPremiumBps",
+          "type": "u16"
+        },
+        {
+          "name": "keeper",
+          "type": "pubkey"
+        }
+      ]
+    },
+    {
       "name": "createPlan",
       "discriminator": [
         77,
@@ -348,9 +445,218 @@ export type KiteGuard = {
           "type": "u16"
         }
       ]
+    },
+    {
+      "name": "recordGuardedFill",
+      "discriminator": [
+        17,
+        197,
+        185,
+        214,
+        197,
+        154,
+        58,
+        111
+      ],
+      "accounts": [
+        {
+          "name": "owner",
+          "signer": true
+        },
+        {
+          "name": "plan",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  108,
+                  97,
+                  110,
+                  95,
+                  118,
+                  50
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "plan.owner",
+                "account": "plan"
+              },
+              {
+                "kind": "account",
+                "path": "plan.fundingMint",
+                "account": "plan"
+              },
+              {
+                "kind": "account",
+                "path": "plan.nonce",
+                "account": "plan"
+              }
+            ]
+          }
+        },
+        {
+          "name": "guardPolicy",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  103,
+                  117,
+                  97,
+                  114,
+                  100,
+                  95,
+                  112,
+                  111,
+                  108,
+                  105,
+                  99,
+                  121
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "plan"
+              }
+            ]
+          }
+        }
+      ],
+      "args": [
+        {
+          "name": "rawAmount",
+          "type": "u64"
+        },
+        {
+          "name": "multiplierE9",
+          "type": "u64"
+        },
+        {
+          "name": "onchainMultiplierE9",
+          "type": "u64"
+        },
+        {
+          "name": "quotePriceMicros",
+          "type": "u64"
+        },
+        {
+          "name": "fairPriceMicros",
+          "type": "u64"
+        }
+      ]
+    },
+    {
+      "name": "setGuardPaused",
+      "discriminator": [
+        124,
+        190,
+        24,
+        212,
+        71,
+        184,
+        73,
+        113
+      ],
+      "accounts": [
+        {
+          "name": "authority",
+          "signer": true
+        },
+        {
+          "name": "plan",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  108,
+                  97,
+                  110,
+                  95,
+                  118,
+                  50
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "plan.owner",
+                "account": "plan"
+              },
+              {
+                "kind": "account",
+                "path": "plan.fundingMint",
+                "account": "plan"
+              },
+              {
+                "kind": "account",
+                "path": "plan.nonce",
+                "account": "plan"
+              }
+            ]
+          }
+        },
+        {
+          "name": "guardPolicy",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  103,
+                  117,
+                  97,
+                  114,
+                  100,
+                  95,
+                  112,
+                  111,
+                  108,
+                  105,
+                  99,
+                  121
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "plan"
+              }
+            ]
+          }
+        }
+      ],
+      "args": [
+        {
+          "name": "paused",
+          "type": "bool"
+        },
+        {
+          "name": "pauseReason",
+          "type": "u8"
+        }
+      ]
     }
   ],
   "accounts": [
+    {
+      "name": "guardPolicy",
+      "discriminator": [
+        107,
+        191,
+        180,
+        105,
+        73,
+        62,
+        255,
+        192
+      ]
+    },
     {
       "name": "plan",
       "discriminator": [
@@ -366,6 +672,45 @@ export type KiteGuard = {
     }
   ],
   "events": [
+    {
+      "name": "guardPauseUpdated",
+      "discriminator": [
+        249,
+        85,
+        136,
+        194,
+        196,
+        19,
+        32,
+        78
+      ]
+    },
+    {
+      "name": "guardPolicyConfigured",
+      "discriminator": [
+        68,
+        126,
+        155,
+        5,
+        160,
+        84,
+        233,
+        94
+      ]
+    },
+    {
+      "name": "guardedFillRecorded",
+      "discriminator": [
+        102,
+        172,
+        194,
+        174,
+        136,
+        214,
+        82,
+        251
+      ]
+    },
     {
       "name": "installmentExecuted",
       "discriminator": [
@@ -481,6 +826,36 @@ export type KiteGuard = {
       "code": 6014,
       "name": "unsupportedFreezeAuthority",
       "msg": "Recurring funding and output mints must have no freeze authority."
+    },
+    {
+      "code": 6015,
+      "name": "guardPaused",
+      "msg": "Plan execution is paused by the KiteDCA corporate-action or price guard."
+    },
+    {
+      "code": 6016,
+      "name": "priceCapExceeded",
+      "msg": "Quoted price exceeds the plan's fair-price premium cap."
+    },
+    {
+      "code": 6017,
+      "name": "multiplierMismatch",
+      "msg": "Token-2022 scaled multiplier differs from the on-chain extension beyond 0.1%."
+    },
+    {
+      "code": 6018,
+      "name": "unauthorizedGuardKeeper",
+      "msg": "Only the plan owner or configured guard keeper may update pause state."
+    },
+    {
+      "code": 6019,
+      "name": "invalidPriceCap",
+      "msg": "Guard premium cap must be between 0 and 5,000 bps."
+    },
+    {
+      "code": 6020,
+      "name": "invalidMultiplier",
+      "msg": "Token-2022 multiplier must be strictly positive."
     }
   ],
   "types": [
@@ -526,6 +901,170 @@ export type KiteGuard = {
                 }
               }
             }
+          }
+        ]
+      }
+    },
+    {
+      "name": "guardPauseUpdated",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "plan",
+            "type": "pubkey"
+          },
+          {
+            "name": "paused",
+            "type": "bool"
+          },
+          {
+            "name": "pauseReason",
+            "type": "u8"
+          },
+          {
+            "name": "authority",
+            "type": "pubkey"
+          },
+          {
+            "name": "timestamp",
+            "type": "i64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "guardPolicy",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "version",
+            "type": "u8"
+          },
+          {
+            "name": "plan",
+            "type": "pubkey"
+          },
+          {
+            "name": "owner",
+            "type": "pubkey"
+          },
+          {
+            "name": "keeper",
+            "type": "pubkey"
+          },
+          {
+            "name": "paused",
+            "type": "bool"
+          },
+          {
+            "name": "pauseReason",
+            "type": "u8"
+          },
+          {
+            "name": "maxPremiumBps",
+            "type": "u16"
+          },
+          {
+            "name": "lastFairPriceMicros",
+            "type": "u64"
+          },
+          {
+            "name": "lastQuotePriceMicros",
+            "type": "u64"
+          },
+          {
+            "name": "lastMultiplierE9",
+            "type": "u64"
+          },
+          {
+            "name": "totalFills",
+            "type": "u64"
+          },
+          {
+            "name": "totalRawUnits",
+            "type": "u64"
+          },
+          {
+            "name": "totalScaledUnits",
+            "type": "u64"
+          },
+          {
+            "name": "updatedAt",
+            "type": "i64"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "guardPolicyConfigured",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "plan",
+            "type": "pubkey"
+          },
+          {
+            "name": "guardPolicy",
+            "type": "pubkey"
+          },
+          {
+            "name": "keeper",
+            "type": "pubkey"
+          },
+          {
+            "name": "maxPremiumBps",
+            "type": "u16"
+          },
+          {
+            "name": "timestamp",
+            "type": "i64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "guardedFillRecorded",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "plan",
+            "type": "pubkey"
+          },
+          {
+            "name": "rawAmount",
+            "type": "u64"
+          },
+          {
+            "name": "scaledAmount",
+            "type": "u64"
+          },
+          {
+            "name": "multiplierE9",
+            "type": "u64"
+          },
+          {
+            "name": "quotePriceMicros",
+            "type": "u64"
+          },
+          {
+            "name": "fairPriceMicros",
+            "type": "u64"
+          },
+          {
+            "name": "premiumBps",
+            "type": "i32"
+          },
+          {
+            "name": "timestamp",
+            "type": "i64"
           }
         ]
       }

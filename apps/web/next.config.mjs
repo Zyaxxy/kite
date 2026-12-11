@@ -1,14 +1,18 @@
 /** @type {import('next').NextConfig} */
 const config = {
-  transpilePackages: ["@kite/sdk"],
   poweredByHeader: false,
   compress: true,
+  experimental: {
+    webpackMemoryOptimizations: true,
+    webpackBuildWorker: true,
+    cpus: 1,
+    optimizePackageImports: ["lucide-react", "@base-ui/react"],
+  },
   images: {
     formats: ["image/avif", "image/webp"],
     remotePatterns: [
       { protocol: "https", hostname: "xstocks-metadata.backed.fi" },
       { protocol: "https", hostname: "prestocks.com" },
-      { protocol: "https", hostname: "backpack.exchange" },
     ],
   },
   async headers() {
@@ -44,15 +48,20 @@ const config = {
       },
     ];
   },
-  webpack: (config) => {
-    config.ignoreWarnings = [
-      ...(config.ignoreWarnings || []),
-      {
-        module: /ox/,
-        message: /Critical dependency: the request of a dependency is an expression/,
-      },
-    ];
-    return config;
-  },
+  ...(process.env.TURBOPACK
+    ? {}
+    : {
+        webpack: (config) => {
+          config.ignoreWarnings = [
+            ...(config.ignoreWarnings || []),
+            {
+              module: /ox/,
+              message:
+                /Critical dependency: the request of a dependency is an expression/,
+            },
+          ];
+          return config;
+        },
+      }),
 };
 export default config;

@@ -2,21 +2,29 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Research and market discovery share Kite's existing forest/lime palette. */
+/* Application shares the landing page's warm cream & deep forest palette, with an adapted deep-forest dark mode. */
 
 :root {
-  --bg: #101311;
-  --surface: #181d19;
-  --raised: #202720;
-  --ink: #f4f6ef;
-  --muted: #9aa795;
-  --line: #30392f;
-  --accent: #d5f478;
-  --accent-ink: #202917;
-  --up: #b9de83;
-  --down: #f3a59b;
+  --bg: #fff5e5;
+  --surface: #f6eee4;
+  --raised: #faf3e8;
+  --paper: #ffffff;
+  --ink: #042b23;
+  --muted: #4b6359;
+  --line: #e5dfd5;
+  --line-strong: #ded8cc;
+  --accent: #042b23;
+  --accent-hover: #07382e;
+  --accent-ink: #ffffff;
+  --lime: #76e682;
+  --lime-pill: #7ee587;
+  --forest: #073026;
+  --forest-deep: #052b22;
+  --up: #1f7a57;
+  --down: #c24b41;
+  --warn: #9a5206;
   --font-sans:
-    Manrope, Inter, "Avenir Next", "Avenir", "Segoe UI", Helvetica, Arial,
+    Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial,
     sans-serif;
   --font-nav: var(--font-sans);
   --space-1: 4px;
@@ -36,26 +44,34 @@
   --text-page: 36px;
   --text-page-mobile: 28px;
   --radius-badge: 6px;
-  --radius-control: 10px;
-  --radius-panel: 16px;
+  --radius-control: 7px;
+  --radius-panel: 8px;
   --control-height: 44px;
   --control-height-compact: 36px;
   --ease-ui: cubic-bezier(0.23, 1, 0.32, 1);
-  color-scheme: dark;
+  color-scheme: light;
 }
 
-:root[data-theme="light"] {
-  --bg: #f5f6f2;
-  --surface: #fdfefb;
-  --raised: #edf2ea;
-  --ink: #202722;
-  --muted: #5e675b;
-  --line: #d8dfd4;
-  --accent: #426c2f;
-  --accent-ink: #ffffff;
-  --up: #287448;
-  --down: #b43f3c;
-  color-scheme: light;
+:root[data-theme="dark"] {
+  --bg: #052b22;
+  --surface: #073026;
+  --raised: #0d3b30;
+  --paper: #0a362b;
+  --ink: #f9fffa;
+  --muted: #93aaa0;
+  --line: #224b3e;
+  --line-strong: #375b50;
+  --accent: #76e682;
+  --accent-hover: #67d873;
+  --accent-ink: #042b23;
+  --lime: #76e682;
+  --lime-pill: #7ee587;
+  --forest: #073026;
+  --forest-deep: #04241c;
+  --up: #57b493;
+  --down: #ee776c;
+  --warn: #fbbf24;
+  color-scheme: dark;
 }
 * {
   box-sizing: border-box;
@@ -189,9 +205,9 @@ input::-webkit-inner-spin-button {
   white-space: nowrap;
 }
 .badge.lime {
-  background: color-mix(in srgb, var(--accent) 10%, transparent);
-  color: var(--accent);
-  border-color: color-mix(in srgb, var(--accent) 20%, transparent);
+  background: var(--lime-pill);
+  color: #042b23;
+  border-color: transparent;
 }
 .status-dot {
   width: 6px;
@@ -221,16 +237,17 @@ input::-webkit-inner-spin-button {
   border: 1px solid transparent;
 }
 .btn:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--accent) 86%, var(--surface));
+  background: var(--accent-hover);
   transform: translateY(-1px);
 }
 .btn.secondary {
-  background: transparent;
-  border-color: var(--line);
+  background: var(--paper);
+  border-color: var(--line-strong, var(--line));
   color: var(--ink);
 }
 .btn.secondary:hover:not(:disabled) {
   background: var(--raised);
+  border-color: var(--ink);
 }
 .btn.ghost {
   background: transparent;
@@ -347,7 +364,8 @@ input::-webkit-inner-spin-button {
   width: 54px;
   height: 54px;
   border: 1px solid var(--line);
-  border-radius: 18px;
+  border-radius: var(--radius-panel);
+  background: var(--paper);
   color: var(--accent);
   margin-bottom: 3px;
 }
@@ -355,7 +373,7 @@ input::-webkit-inner-spin-button {
   padding: 12px 16px;
   border: 1px solid var(--line);
   background: var(--surface);
-  border-radius: 12px;
+  border-radius: var(--radius-panel);
   font-size: var(--text-small);
   display: flex;
   align-items: flex-start;
@@ -370,9 +388,9 @@ input::-webkit-inner-spin-button {
   border-color: color-mix(in srgb, var(--down) 50%, transparent);
 }
 .notice.warning {
-  color: #f59e0b;
-  border-color: color-mix(in srgb, #f59e0b 40%, transparent);
-  background: color-mix(in srgb, #f59e0b 8%, var(--surface));
+  color: var(--warn);
+  border-color: color-mix(in srgb, var(--warn) 40%, transparent);
+  background: color-mix(in srgb, var(--warn) 8%, var(--surface));
 }
 .notice button {
   margin-left: auto;

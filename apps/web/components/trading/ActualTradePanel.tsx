@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { RefreshCw } from "lucide-react";
 import {
   fromTokenAmount,
   BASE_SWAP_TOKENS,
@@ -342,17 +343,22 @@ export function ActualTradePanel({
     >
       <div className={styles.swapHeading}>
         <div>
-          <p className="eyebrow">Your wallet. Your assets.</p>
           <h3>Swap tokens</h3>
         </div>
         {auth.walletAddress && (
           <button
             type="button"
             className={styles.close}
+            aria-label="Refresh balances"
+            title="Refresh balances"
             disabled={balancesLoading || Boolean(busy)}
             onClick={refreshBalances}
           >
-            {balancesLoading ? "Refreshing…" : "Refresh balances"}
+            <RefreshCw
+              size={14}
+              className={balancesLoading ? "spin" : ""}
+              aria-hidden="true"
+            />
           </button>
         )}
       </div>
@@ -638,10 +644,13 @@ export function ActualTradePanel({
           </button>
           {!busy && (
             <button
+              type="button"
               className="btn secondary"
+              aria-label="Refresh quote"
+              title="Refresh quote"
               onClick={() => void requestQuote()}
             >
-              Refresh quote
+              <RefreshCw size={14} aria-hidden="true" />
             </button>
           )}
         </div>

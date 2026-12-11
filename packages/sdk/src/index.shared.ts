@@ -1,4 +1,5 @@
 export * from "./markets";
+export * from "./coingecko-rwa";
 export * from "./backpack";
 export * from "./devnet-xstocks";
 export * from "./paper";
@@ -26,6 +27,7 @@ export * from "./state/kite-core";
 export * from "./mobile-signer";
 export * from "./recurring-investing";
 export * from "./guard/client";
+export * from "./guard/kite-dca-guard";
 export * from "./wallet-capabilities";
 export * from "./creator";
 export * from "./basket/transaction-limits";

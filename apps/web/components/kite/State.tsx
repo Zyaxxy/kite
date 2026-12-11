@@ -1,7 +1,19 @@
 "use client";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, useSyncExternalStore } from "react";
-import { createKiteCore, executePaperOrder, executePaperSwap, valuePaperAccount, executePaperBasket, createPaperPlan, togglePaperPlan, executePaperRebalance } from "@kite/sdk";
-import type { MarketAsset, MarketSnapshot, PaperAccount, MarketBasket, PaperPlan, ProgrammableBasket } from "@kite/sdk";
+import { createKiteCore } from "@kite/sdk/state";
+import {
+  executePaperOrder,
+  executePaperSwap,
+  valuePaperAccount,
+  executePaperBasket,
+  executePaperRebalance,
+  createPaperPlan,
+  togglePaperPlan,
+  type PaperAccount,
+  type PaperPlan,
+} from "@kite/sdk/paper";
+import type { MarketAsset, MarketSnapshot, MarketBasket } from "@kite/sdk/markets";
+import type { ProgrammableBasket } from "@kite/sdk/basket/custom";
 import { kiteClient } from "./api-client";
 
 import { useTradingMode, type TradingMode as Mode } from "./useTradingMode";

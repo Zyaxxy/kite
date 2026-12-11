@@ -21,7 +21,6 @@ export function LegalPage({
         </Link>
       </header>
       <main id="main-content" className="legal-content">
-        <p className="eyebrow">KITE / YOUR INFORMATION</p>
         <h1>{title}</h1>
         <p className="legal-intro">{introduction}</p>
         <p className="muted">Updated 13 September 2026</p>

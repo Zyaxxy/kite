@@ -72,7 +72,6 @@ export function PrimaryNavigation({ landing = false }: { landing?: boolean }) {
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start" className="recurring-nav-menu">
               <div className="kite-menu-heading">
-                <span className="eyebrow">A little, regularly</span>
                 <p>Make room for your next idea.</p>
               </div>
               <DropdownMenuLinkItem render={<Link href="/sip" />}>
@@ -410,12 +409,11 @@ export function SearchDialog({ onClose }: { onClose: () => void }) {
   );
 }
 export function PageIntro({
-  eyebrow,
   title,
   description,
   children,
 }: {
-  eyebrow: string;
+  eyebrow?: string;
   title: React.ReactNode;
   description: string;
   children?: React.ReactNode;
@@ -423,7 +421,6 @@ export function PageIntro({
   return (
     <div className="page-intro">
       <div>
-        <p className="eyebrow">{eyebrow}</p>
         <h1>{title}</h1>
         <p>{description}</p>
       </div>

@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { RefreshCw } from "lucide-react";
 import {
   BASE_SWAP_TOKENS,
   MAINNET_USDC_MINT,
@@ -213,7 +214,6 @@ export function ActualBasketPanel({ basket }: { basket: MarketBasket }) {
       <RouteHealthReport input={routeInput} {...routeHealth} />
       {order && (
         <div className="stack" style={{ gap: 10 }}>
-          <p className="eyebrow">Minimum received</p>
           {"kind" in order && order.kind === "bundle" ? (
             <div className="notice" role="note">
               <div>
@@ -286,16 +286,20 @@ export function ActualBasketPanel({ basket }: { basket: MarketBasket }) {
       ) : (
         <button
           className={`btn ${order ? "secondary" : ""} full`}
+          aria-label={order ? "Refresh review" : undefined}
+          title={order ? "Refresh review" : undefined}
           disabled={disabled || routeHealth.loading || !auth.canSign || !amount}
           onClick={review}
         >
-          {quoting
-            ? "Building your complete basket…"
-            : routeHealth.loading
-              ? "Waiting for route check…"
-              : order
-                ? "Refresh review"
-                : "Review basket purchase"}
+          {quoting ? (
+            "Building your complete basket…"
+          ) : routeHealth.loading ? (
+            "Waiting for route check…"
+          ) : order ? (
+            <RefreshCw size={14} aria-hidden="true" />
+          ) : (
+            "Review basket purchase"
+          )}
         </button>
       )}
       {!auth.walletAddress && (

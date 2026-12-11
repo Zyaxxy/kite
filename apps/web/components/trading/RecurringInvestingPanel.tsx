@@ -10,6 +10,7 @@ import {
   CheckCircle2,
   AlertCircle,
   ExternalLink,
+  RefreshCw,
   Wallet2,
 } from "lucide-react";
 import { fromTokenAmount, walletTransactionSignature } from "@kite/sdk";
@@ -489,7 +490,6 @@ export function RecurringInvestingPanel({
       aria-labelledby="guard-plan-title"
     >
       <div className={recurringStyles.header}>
-        <p className="eyebrow">01 / BUILD YOUR PLAN</p>
         <h2 id="guard-plan-title">Start a recurring plan</h2>
         <p className="fineprint">
           Set the terms below. You’ll review the full plan before approving
@@ -828,6 +828,8 @@ export function RecurringInvestingPanel({
         <button
           className="btn full"
           type="submit"
+          aria-label={prepared ? "Refresh plan review" : undefined}
+          title={prepared ? "Refresh plan review" : undefined}
           aria-busy={loading}
           disabled={
             loading ||
@@ -840,11 +842,13 @@ export function RecurringInvestingPanel({
             !selectedAvailable
           }
         >
-          {loading
-            ? "Preparing devnet plan…"
-            : prepared
-              ? "Refresh plan review"
-              : "Review devnet plan"}
+          {loading ? (
+            "Preparing devnet plan…"
+          ) : prepared ? (
+            <RefreshCw size={14} aria-hidden="true" />
+          ) : (
+            "Review devnet plan"
+          )}
         </button>
 
         {!auth.walletAddress && (

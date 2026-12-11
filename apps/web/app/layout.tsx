@@ -38,23 +38,21 @@ export default function RootLayout({
     <html
       lang="en"
       data-scroll-behavior="smooth"
-      data-theme="dark"
+      data-theme="light"
       suppressHydrationWarning
     >
       <head>
         <script
-          // Keep the first paint aligned with a saved user preference.
+          // Keep the first paint aligned with a saved user preference; default to warm cream light mode.
           dangerouslySetInnerHTML={{
             __html: `
               (function () {
                 try {
                   var storedTheme;
                   try { storedTheme = localStorage.getItem("kite-theme"); } catch {}
-                  var theme = storedTheme === "light" || storedTheme === "dark"
+                  var theme = storedTheme === "dark" || storedTheme === "light"
                     ? storedTheme
-                    : (window.matchMedia("(prefers-color-scheme: dark)").matches
-                        ? "dark"
-                        : "light");
+                    : "light";
                   document.documentElement.setAttribute("data-theme", theme);
                   document.documentElement.style.colorScheme = theme;
                 } catch {}

@@ -14,7 +14,6 @@ export default function ErrorPage({
       <Brand />
       <section>
         <OrbitArt />
-        <p className="eyebrow">A little turbulence</p>
         <h1>Let’s reconnect.</h1>
         <p>
           This page couldn’t load. If you were approving a trade, check your

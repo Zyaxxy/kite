@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 import { PrivyProvider, usePrivy } from "@privy-io/react-auth";
 import {
   toSolanaWalletConnectors,
@@ -9,91 +9,154 @@ import {
   useWallets,
 } from "@privy-io/react-auth/solana";
 import { createSolanaRpc, createSolanaRpcSubscriptions } from "@solana/kit";
-import { advertisedSigningVersions } from "@kite/sdk";
-import { TradingAuthProvider, type PrivySession } from "../trading/TradingAuth";
+import { advertisedSigningVersions } from "@kite/sdk/wallet-capabilities";
+import type { PrivySession } from "../trading/TradingAuth";
 import { useTheme } from "../kite/ThemeMode";
 
 const connectors = toSolanaWalletConnectors({ shouldAutoConnect: false });
 
-function SessionBridge({ children }: { children: ReactNode }) {
+function SessionBridge({
+  autoLogin,
+  onAutoLoginTriggered,
+  onSessionChange,
+}: {
+  autoLogin: boolean;
+  onAutoLoginTriggered?: () => void;
+  onSessionChange: (session: PrivySession) => void;
+}) {
   const { ready, authenticated, login, logout } = usePrivy();
   const { wallets, ready: walletsReady } = useWallets();
   const { signTransaction } = useSignTransaction();
   const { signMessage } = useSignMessage();
+  const triggeredRef = useRef(false);
+
   const wallet =
     wallets.find((item) => item.standardWallet.name === "Privy") ?? wallets[0];
+
+  // Privy's Solana hooks return fresh wrappers on every render; keep them in refs
+  // so session identity only changes when auth state or wallet capabilities change.
+  const walletRef = useRef(wallet);
+  walletRef.current = wallet;
+  const loginRef = useRef(login);
+  loginRef.current = login;
+  const logoutRef = useRef(logout);
+  logoutRef.current = logout;
+  const signTransactionRef = useRef(signTransaction);
+  signTransactionRef.current = signTransaction;
+  const signMessageRef = useRef(signMessage);
+  signMessageRef.current = signMessage;
+
+  const canSign = Boolean(ready && authenticated && walletsReady && wallet);
+  const walletAddress = canSign && wallet ? wallet.address : null;
+
+  const rawVersions = advertisedSigningVersions(
+    (
+      wallet?.standardWallet.features["solana:signTransaction"] as
+        | { supportedTransactionVersions?: readonly (number | string)[] }
+        | undefined
+    )?.supportedTransactionVersions,
+    Boolean(
+      canSign &&
+      wallet?.standardWallet.accounts.some(
+        (account) =>
+          account.address === wallet.address &&
+          account.features.includes("solana:signTransaction"),
+      ),
+    ),
+  );
+  const versionsKey = rawVersions.join(",");
+  const supportedTransactionVersions = useMemo<readonly number[]>(
+    () => (versionsKey ? versionsKey.split(",").map(Number) : []),
+    [versionsKey],
+  );
+
+  const stableLogin = useCallback(() => {
+    loginRef.current();
+  }, []);
+  const stableLogout = useCallback(() => logoutRef.current(), []);
+
+  const stableSignTransaction = useMemo<PrivySession["signTransaction"]>(() => {
+    if (!canSign) return null;
+    return async (transaction, chain = "solana:mainnet") => {
+      const activeWallet = walletRef.current;
+      if (!activeWallet) throw new Error("Privy wallet is not connected.");
+      const result = await signTransactionRef.current({
+        transaction,
+        wallet: activeWallet,
+        chain,
+        options: { uiOptions: { showWalletUIs: true } },
+      });
+      return result.signedTransaction;
+    };
+  }, [canSign]);
+
+  const stableSignMessage = useMemo<PrivySession["signMessage"]>(() => {
+    if (!canSign) return null;
+    return async (message) => {
+      const activeWallet = walletRef.current;
+      if (!activeWallet) throw new Error("Privy wallet is not connected.");
+      return (await signMessageRef.current({ message, wallet: activeWallet }))
+        .signature;
+    };
+  }, [canSign]);
+
   const session = useMemo<PrivySession>(
     () => ({
       configured: true,
-      // Login depends on authentication initialization, not wallet discovery.
       ready,
       authenticated,
-      walletAddress:
-        ready && authenticated && walletsReady && wallet
-          ? wallet.address
-          : null,
-      login,
-      logout,
-      supportedTransactionVersions: advertisedSigningVersions(
-        (
-          wallet?.standardWallet.features["solana:signTransaction"] as
-            | { supportedTransactionVersions?: readonly (number | string)[] }
-            | undefined
-        )?.supportedTransactionVersions,
-        Boolean(
-          ready &&
-          authenticated &&
-          walletsReady &&
-          wallet?.standardWallet.accounts.some(
-            (account) =>
-              account.address === wallet.address &&
-              account.features.includes("solana:signTransaction"),
-          ),
-        ),
-      ),
-      signTransaction:
-        ready && authenticated && walletsReady && wallet
-          ? async (transaction, chain = "solana:mainnet") => {
-              const result = await signTransaction({
-                transaction,
-                wallet,
-                chain,
-                options: { uiOptions: { showWalletUIs: true } },
-              });
-              return result.signedTransaction;
-            }
-          : null,
-      signMessage:
-        ready && authenticated && walletsReady && wallet
-          ? async (message) =>
-              (await signMessage({ message, wallet })).signature
-          : null,
+      walletAddress,
+      login: stableLogin,
+      logout: stableLogout,
+      supportedTransactionVersions,
+      signTransaction: stableSignTransaction,
+      signMessage: stableSignMessage,
     }),
     [
       ready,
-      walletsReady,
       authenticated,
-      wallet,
-      login,
-      logout,
-      signTransaction,
-      signMessage,
+      walletAddress,
+      stableLogin,
+      stableLogout,
+      supportedTransactionVersions,
+      stableSignTransaction,
+      stableSignMessage,
     ],
   );
 
-  return (
-    <TradingAuthProvider session={session}>{children}</TradingAuthProvider>
-  );
+  useEffect(() => {
+    onSessionChange(session);
+  }, [session, onSessionChange]);
+
+  useEffect(() => {
+    if (!autoLogin) {
+      triggeredRef.current = false;
+      return;
+    }
+    if (ready && !authenticated && !triggeredRef.current) {
+      triggeredRef.current = true;
+      onAutoLoginTriggered?.();
+      loginRef.current();
+    } else if (ready && authenticated) {
+      onAutoLoginTriggered?.();
+    }
+  }, [autoLogin, ready, authenticated, onAutoLoginTriggered]);
+
+  return null;
 }
 
 export default function PrivyAuthProvider({
-  children,
   appId,
   endpoint,
+  autoLogin = false,
+  onAutoLoginTriggered,
+  onSessionChange,
 }: {
-  children: ReactNode;
   appId: string;
   endpoint: string;
+  autoLogin?: boolean;
+  onAutoLoginTriggered?: () => void;
+  onSessionChange: (session: PrivySession) => void;
 }) {
   const { theme } = useTheme();
   const solana = useMemo(
@@ -121,8 +184,8 @@ export default function PrivyAuthProvider({
       appearance: {
         theme,
         accentColor: (theme === "light"
-          ? "#426C2F"
-          : "#D5F478") as `#${string}`,
+          ? "#042b23"
+          : "#76e682") as `#${string}`,
         walletChainType: "solana-only" as const,
       },
       loginMethods: ["email", "wallet"] as ("email" | "wallet")[],
@@ -137,7 +200,11 @@ export default function PrivyAuthProvider({
 
   return (
     <PrivyProvider appId={appId} config={config}>
-      <SessionBridge>{children}</SessionBridge>
+      <SessionBridge
+        autoLogin={autoLogin}
+        onAutoLoginTriggered={onAutoLoginTriggered}
+        onSessionChange={onSessionChange}
+      />
     </PrivyProvider>
   );
 }

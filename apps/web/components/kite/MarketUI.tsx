@@ -14,11 +14,9 @@ import {
   TrendingDown,
   BarChart3,
 } from "lucide-react";
-import { BackpackCatalog } from "./BackpackCatalog";
 import {
   formatSocialUrl,
   calculateBasket24hGrowth,
-  type BackpackSecurity,
   type MarketAsset,
   type MarketBasket,
   type BasketPerformance,
@@ -151,7 +149,6 @@ export function AssetTable({
   watchlist,
   onWatch,
   initialFilter = "all",
-  backpackSecurities = [],
   onFilterChange,
   compact = false,
   loading = false,
@@ -160,7 +157,6 @@ export function AssetTable({
   watchlist: string[];
   onWatch: (mint: string) => void;
   initialFilter?: string;
-  backpackSecurities?: BackpackSecurity[];
   onFilterChange?: (filter: string) => void;
   compact?: boolean;
   loading?: boolean;
@@ -184,7 +180,11 @@ export function AssetTable({
       (asset) =>
         (filter === "all" ||
           (filter === "xstocks" && asset.issuer === "xstocks") ||
-          (filter === "prestocks" && asset.issuer === "prestocks") ||
+          (filter === "ondo" && asset.issuer === "ondo") ||
+          (filter === "commodities" &&
+            (asset.kind === "commodity" || asset.issuer === "commodities")) ||
+          (filter === "prestocks" &&
+            (asset.issuer === "prestocks" || asset.issuer === "tessera")) ||
           (filter === "etf" && asset.kind === "etf") ||
           (filter === "saved" && watchlist.includes(asset.mint))) &&
         `${asset.name} ${asset.symbol} ${asset.underlyingSymbol} ${asset.mint}`
@@ -215,7 +215,6 @@ export function AssetTable({
         </label>
         <GlideSelect<AssetSort>
           className="catalog-sort"
-          disabled={filter === "backpack"}
           ariaLabel="Sort assets"
           value={sort}
           options={[
@@ -238,8 +237,10 @@ export function AssetTable({
         {[
           ["all", "All assets"],
           ["xstocks", "xStocks"],
-          ["backpack", "Backpack"],
-          ["prestocks", "PreStocks"],
+          ["ondo", "Ondo RWAs"],
+          ["commodities", "Commodities"],
+          ["etf", "ETFs"],
+          ["prestocks", "Pre-IPO"],
           ["saved", "Saved"],
         ].map(([id, label]) => (
           <button
@@ -257,14 +258,7 @@ export function AssetTable({
           </button>
         ))}
       </div>
-      {filter === "backpack" ? (
-        <BackpackCatalog
-          securities={backpackSecurities}
-          assets={assets}
-          query={query}
-          loading={loading}
-        />
-      ) : filtered.length ? (
+      {filtered.length ? (
         <>
           <Table
             className="assets-table catalog-table"
@@ -307,11 +301,17 @@ export function AssetTable({
                               ? "Trading paused"
                               : asset.issuer === "xstocks"
                                 ? "xStocks"
-                                : asset.issuer === "prestocks"
-                                  ? "PreStocks"
-                                  : asset.issuer === "backpack"
-                                    ? "Backpack"
-                                    : "Tokenized"}
+                                : asset.issuer === "ondo"
+                                  ? "Ondo RWA"
+                                  : asset.issuer === "commodities"
+                                    ? "Commodity"
+                                    : asset.issuer === "tessera"
+                                      ? "Tessera"
+                                      : asset.issuer === "prestocks"
+                                        ? "PreStocks"
+                                        : asset.issuer === "backpack"
+                                          ? "Backpack"
+                                          : asset.coingeckoIssuerName || "Tokenized"}
                           </small>
                         </span>
                       </Link>
@@ -502,13 +502,7 @@ export function BasketCard({
             marginBottom: 4,
           }}
         >
-          {basket.source.category ? (
-            <span className="eyebrow" style={{ margin: 0 }}>
-              {basket.isCustom ? "User Created" : basket.source.category}
-            </span>
-          ) : (
-            <span />
-          )}
+          <span />
           <span
             className="badge"
             title="The live quote determines the route from its account count and transaction size."
@@ -552,7 +546,7 @@ export function BasketCard({
                   }
                 }}
                 style={{
-                  color: "var(--accent, #6366f1)",
+                  color: "var(--accent)",
                   fontWeight: 600,
                   textDecoration: "underline",
                   cursor: "pointer",

@@ -167,3 +167,55 @@ fn a_year_of_daily_installments_allows_the_short_review_window() {
     assert!(validate_terms(&t, &Pubkey::new_unique(), 900).is_ok());
     assert!(validate_terms(&t, &Pubkey::new_unique(), 719).is_err());
 }
+
+#[test]
+fn drip_dividend_scaling_and_overflow_checks_match_fixed_point_scale() {
+    use crate::instructions::{compute_scaled_amount, verify_multiplier_within_tolerance};
+    // 1.0125x dividend multiplier (e.g. AAPLx post-ex-date)
+    let multiplier_e9 = 1_012_500_000u64;
+    let raw = 100_000_000u64; // 1.0 share (8 decimals)
+    assert_eq!(compute_scaled_amount(raw, multiplier_e9).unwrap(), 101_250_000);
+    assert!(compute_scaled_amount(u64::MAX, u64::MAX).is_err());
+    assert!(compute_scaled_amount(raw, 0).is_err());
+
+    // 0.1% (10 bps) tolerance band around on-chain multiplier
+    assert!(verify_multiplier_within_tolerance(1_000_000_000, 1_000_000_000).is_ok());
+    assert!(verify_multiplier_within_tolerance(1_001_000_000, 1_000_000_000).is_ok());
+    assert!(verify_multiplier_within_tolerance(1_002_000_000, 1_000_000_000).is_err());
+}
+
+#[test]
+fn drip_price_cap_enforces_max_premium_bps_and_rejects_weekend_spike() {
+    use crate::instructions::verify_price_within_cap;
+    // Fair price $200.00, 3% (300 bps) cap => max $206.00
+    assert_eq!(verify_price_within_cap(204_000_000, 200_000_000, 300).unwrap(), 200);
+    assert_eq!(verify_price_within_cap(206_000_000, 200_000_000, 300).unwrap(), 300);
+    // Weekend spike at $208.00 (+4%) fails
+    assert!(verify_price_within_cap(208_000_000, 200_000_000, 300).is_err());
+    // Out-of-bounds cap fails
+    assert!(verify_price_within_cap(200_000_000, 200_000_000, 5_001).is_err());
+}
+
+#[test]
+fn guard_policy_serialized_layout_fits_max_size() {
+    let policy = GuardPolicy {
+        version: 1,
+        plan: Pubkey::new_unique(),
+        owner: Pubkey::new_unique(),
+        keeper: Pubkey::new_unique(),
+        paused: false,
+        pause_reason: 0,
+        max_premium_bps: 300,
+        last_fair_price_micros: 200_000_000,
+        last_quote_price_micros: 201_000_000,
+        last_multiplier_e9: MULT_SCALE as u64,
+        total_fills: 1,
+        total_raw_units: 100_000_000,
+        total_scaled_units: 100_000_000,
+        updated_at: 1_700_000_000,
+        bump: 254,
+    };
+    let mut bytes = Vec::new();
+    policy.try_serialize(&mut bytes).unwrap();
+    assert_eq!(bytes.len(), 8 + GuardPolicy::MAX_SIZE);
+}

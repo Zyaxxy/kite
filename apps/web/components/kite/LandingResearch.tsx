@@ -347,7 +347,6 @@ export function LandingResearch({
       data-scroll-mode={mode}
     >
       <div className={styles.panelTop}>
-        <span className={styles.eyebrow}>THE RESEARCH WORKSPACE</span>
         <button
           className={styles.storyControl}
           onClick={toggle}

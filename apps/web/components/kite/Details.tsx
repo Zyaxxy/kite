@@ -42,6 +42,7 @@ import { StockResearchPanel } from "./StockResearch";
 import { PaperSwap } from "./PaperSwap";
 import { researchClient } from "./research-client";
 import { BasketPerformancePanel } from "./BasketPerformancePanel";
+import { RwaInsightsPanel } from "./RwaInsightsPanel";
 
 export function PaperTrade({ asset }: { asset: MarketAsset }) {
   const { paper, trade, swap, snapshot, hydrated, accountReadFailed } =
@@ -366,10 +367,10 @@ export function StockDetail({ symbol }: { symbol: string }) {
                         padding: "1px 7px",
                         borderRadius: 9999,
                         background: isPremium
-                          ? "rgba(245, 158, 11, 0.12)"
-                          : "rgba(59, 130, 246, 0.12)",
-                        border: `1px solid ${isPremium ? "rgba(245, 158, 11, 0.3)" : "rgba(59, 130, 246, 0.3)"}`,
-                        color: isPremium ? "#fbbf24" : "#60a5fa",
+                          ? "color-mix(in srgb, var(--warn) 12%, transparent)"
+                          : "color-mix(in srgb, var(--up) 12%, transparent)",
+                        border: `1px solid ${isPremium ? "color-mix(in srgb, var(--warn) 30%, transparent)" : "color-mix(in srgb, var(--up) 30%, transparent)"}`,
+                        color: isPremium ? "var(--warn)" : "var(--up)",
                         fontSize: 10,
                         fontWeight: 600,
                       }}
@@ -387,9 +388,9 @@ export function StockDetail({ symbol }: { symbol: string }) {
                         gap: 4,
                         padding: "1px 7px",
                         borderRadius: 9999,
-                        background: "rgba(16, 185, 129, 0.12)",
-                        border: "1px solid rgba(16, 185, 129, 0.25)",
-                        color: "#10b981",
+                        background: "color-mix(in srgb, var(--up) 12%, transparent)",
+                        border: "1px solid color-mix(in srgb, var(--up) 25%, transparent)",
+                        color: "var(--up)",
                         fontSize: 10,
                         fontWeight: 600,
                         letterSpacing: "0.02em",
@@ -400,7 +401,7 @@ export function StockDetail({ symbol }: { symbol: string }) {
                           width: 5,
                           height: 5,
                           borderRadius: "50%",
-                          background: "#10b981",
+                          background: "var(--up)",
                         }}
                       />
                       Pyth Real-Time
@@ -457,20 +458,20 @@ export function StockDetail({ symbol }: { symbol: string }) {
                 alignItems: "flex-start",
                 gap: 12,
                 padding: "14px 18px",
-                borderRadius: 12,
-                border: "1px solid rgba(245, 158, 11, 0.4)",
-                background: "rgba(245, 158, 11, 0.08)",
-                color: "#fbbf24",
+                borderRadius: 8,
+                border: "1px solid color-mix(in srgb, var(--warn) 40%, transparent)",
+                background: "color-mix(in srgb, var(--warn) 8%, var(--surface))",
+                color: "var(--warn)",
               }}
             >
               <AlertTriangle
                 size={18}
-                style={{ color: "#f59e0b", flexShrink: 0, marginTop: 2 }}
+                style={{ color: "var(--warn)", flexShrink: 0, marginTop: 2 }}
               />
               <div style={{ flex: 1 }}>
                 <strong
                   style={{
-                    color: "#fbbf24",
+                    color: "var(--warn)",
                     display: "block",
                     fontSize: 13,
                     marginBottom: 4,
@@ -552,9 +553,9 @@ export function StockDetail({ symbol }: { symbol: string }) {
                         gap: 3,
                         padding: "1px 5px",
                         borderRadius: 4,
-                        background: "rgba(16, 185, 129, 0.12)",
-                        border: "1px solid rgba(16, 185, 129, 0.25)",
-                        color: "#10b981",
+                        background: "color-mix(in srgb, var(--up) 12%, transparent)",
+                        border: "1px solid color-mix(in srgb, var(--up) 25%, transparent)",
+                        color: "var(--up)",
                         fontSize: 9,
                         fontWeight: 600,
                       }}
@@ -564,7 +565,7 @@ export function StockDetail({ symbol }: { symbol: string }) {
                           width: 4,
                           height: 4,
                           borderRadius: "50%",
-                          background: "#10b981",
+                          background: "var(--up)",
                         }}
                       />
                       Pyth
@@ -631,11 +632,16 @@ export function StockDetail({ symbol }: { symbol: string }) {
                     ? "ETF"
                     : asset.kind === "equity"
                       ? "Equity"
-                      : "Tokenized asset"}
+                      : asset.kind === "commodity"
+                        ? "Commodity RWA"
+                        : asset.kind === "treasury"
+                          ? "Treasury RWA"
+                          : "Tokenized RWA"}
               </dd>
             </div>
           </dl>
           <StockResearchPanel key={asset.mint} asset={asset} />
+          <RwaInsightsPanel key={`rwa-${asset.mint}`} asset={asset} />
           <div className="panel panel-pad">
             <h3>Know what you own</h3>
             <p
@@ -647,7 +653,6 @@ export function StockDetail({ symbol }: { symbol: string }) {
                 : "This is a tokenized asset on Solana. Rights, availability, trading restrictions and redemption terms are defined by the issuer. A token is distinct from direct ownership of the underlying share."}
             </p>
             <div className="divider" />
-            <span className="eyebrow">Verified mainnet mint</span>
             <p className="address" style={{ marginTop: 9 }}>
               {asset.mint}
             </p>
@@ -665,9 +670,10 @@ export function StockDetail({ symbol }: { symbol: string }) {
               </a>
               <a
                 href={
-                  asset.issuer === "prestocks"
+                  asset.sourceUrl ||
+                  (asset.issuer === "prestocks"
                     ? "https://prestocks.com"
-                    : "https://xstocks.com"
+                    : "https://xstocks.com")
                 }
                 target="_blank"
                 rel="noreferrer"
@@ -697,9 +703,9 @@ export function StockDetail({ symbol }: { symbol: string }) {
                     gap: 8,
                     alignItems: "center",
                     borderRadius: 8,
-                    border: "1px solid rgba(245, 158, 11, 0.35)",
-                    background: "rgba(245, 158, 11, 0.08)",
-                    color: "#fbbf24",
+                    border: "1px solid color-mix(in srgb, var(--warn) 35%, transparent)",
+                    background: "color-mix(in srgb, var(--warn) 8%, var(--surface))",
+                    color: "var(--warn)",
                   }}
                 >
                   <AlertTriangle size={14} style={{ flexShrink: 0 }} />
@@ -899,20 +905,16 @@ export function BasketDetail({ id }: { id: string }) {
               }}
             >
               <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                <p className="eyebrow" style={{ margin: 0 }}>
-                  {basket.source.category ||
-                    (isCustom ? "Custom Allocation" : "A Kite Point of View")}
-                </p>
                 {isCustom && (
                   <span
                     style={{
                       fontSize: 10,
                       fontWeight: 600,
                       padding: "2px 8px",
-                      borderRadius: 999,
-                      background: "rgba(99, 102, 241, 0.12)",
-                      color: "#818cf8",
-                      border: "1px solid rgba(99, 102, 241, 0.25)",
+                      borderRadius: 6,
+                      background: "var(--raised)",
+                      color: "var(--ink)",
+                      border: "1px solid var(--line-strong, var(--line))",
                     }}
                   >
                     User Created
@@ -975,7 +977,7 @@ export function BasketDetail({ id }: { id: string }) {
                     target="_blank"
                     rel="noopener noreferrer"
                     style={{
-                      color: "var(--accent, #6366f1)",
+                      color: "var(--accent)",
                       fontWeight: 600,
                       textDecoration: "underline",
                       display: "inline-flex",
@@ -1006,7 +1008,6 @@ export function BasketDetail({ id }: { id: string }) {
 
           <div className="discovery-hero" style={{ minHeight: 210 }}>
             <div className="hero-copy">
-              <p className="eyebrow">The composition</p>
               <h2>
                 {basket.assets.length} assets.
                 <br />A shared direction.

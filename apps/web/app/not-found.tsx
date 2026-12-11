@@ -8,7 +8,6 @@ export default function NotFound() {
       <Brand />
       <section>
         <OrbitArt />
-        <p className="eyebrow">404 · Off the map</p>
         <h1>This page has drifted.</h1>
         <p>
           Head back to your workspace to explore the ideas taking shape onchain.

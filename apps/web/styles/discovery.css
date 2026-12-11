@@ -182,10 +182,92 @@
   font-size: var(--text-micro);
   color: var(--muted);
 }
+.mover-widget {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 18px 16px;
+}
+.mover-widget-header {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.mover-widget-price {
+  font-size: clamp(1.35rem, 2vw, 1.65rem);
+  line-height: 1.1;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.03em;
+  color: var(--ink);
+}
+.mover-widget-triangle {
+  flex-shrink: 0;
+  stroke: none;
+}
+.mover-widget-triangle.positive {
+  fill: var(--up);
+}
+.mover-widget-triangle.negative {
+  fill: var(--down);
+  transform: rotate(180deg);
+}
+.mover-widget-triangle.neutral {
+  fill: var(--muted);
+}
+.mover-widget-content {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: var(--text-small);
+  font-variant-numeric: tabular-nums;
+}
+.mover-widget-delta.positive {
+  color: var(--up);
+}
+.mover-widget-delta.negative {
+  color: var(--down);
+}
+.mover-widget-delta.neutral {
+  color: var(--muted);
+}
+.mover-widget-footer {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.mover-widget-identity {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+.mover-widget-symbol {
+  font-size: 1.05rem;
+  line-height: 1.2;
+  font-weight: 500;
+  color: var(--ink);
+}
+.mover-widget-name {
+  width: 100%;
+  font-size: var(--text-caption);
+  color: var(--muted);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
 
 .stock-catalog {
   border: 1px solid var(--line);
-  background: var(--surface);
+  background: var(--paper);
   border-radius: var(--radius-panel);
   overflow: hidden;
 }
@@ -195,11 +277,12 @@
   justify-content: space-between;
   gap: 12px;
   padding: var(--space-4) var(--space-4) var(--space-3);
+  background: var(--surface);
 }
 .stock-catalog-toolbar .catalog-search {
   flex: 1;
   max-width: 340px;
-  background: var(--bg);
+  background: var(--paper);
   min-height: 44px;
   padding: 10px 12px;
 }
@@ -221,6 +304,7 @@
   padding: 0 var(--space-4) var(--space-4);
   gap: var(--space-1);
   flex-wrap: wrap;
+  background: var(--surface);
 }
 .catalog-filters button {
   display: inline-flex;
@@ -229,7 +313,8 @@
   white-space: nowrap;
 }
 .catalog-filters button > span {
-  color: var(--accent);
+  color: inherit;
+  opacity: 0.72;
   font-size: var(--text-caption);
 }
 .catalog-table {

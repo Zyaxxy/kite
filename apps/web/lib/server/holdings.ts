@@ -142,9 +142,7 @@ async function readWalletPortfolio(address: string): Promise<MainnetPortfolio> {
   const completeCatalog =
     catalog !== null && hasCompleteIssuerCatalogs(catalog);
   if (!completeCatalog)
-    warnings.push(
-      "Issuer metadata is incomplete. Every wallet balance is included; some token identities and valuations are unavailable.",
-    );
+   
   if (discovery.partial)
     warnings.push(
       "Some token details are unavailable. Balances were read directly from Solana mainnet.",

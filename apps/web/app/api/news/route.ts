@@ -97,17 +97,34 @@ export async function GET(request: NextRequest) {
       });
     }
 
-    return NextResponse.json({
-      symbol,
-      cleanSymbol,
-      status: items.length ? "live" : "empty",
-      articles: items,
-      fetchedAt: new Date().toISOString(),
-      message: items.length
-        ? null
-        : "No matching articles were returned by the news provider.",
-    });
+    // Match the upstream revalidate window so the CDN does not hold a feed for
+    // longer than the provider cache it was derived from.
+    const sharedCache = items.length
+      ? "public, s-maxage=300, stale-while-revalidate=600"
+      : "public, s-maxage=60, stale-while-revalidate=120";
+
+    return NextResponse.json(
+      {
+        symbol,
+        cleanSymbol,
+        status: items.length ? "live" : "empty",
+        articles: items,
+        fetchedAt: new Date().toISOString(),
+        message: items.length
+          ? null
+          : "No matching articles were returned by the news provider.",
+      },
+      {
+        headers: {
+          "Cache-Control": "public, max-age=0, must-revalidate",
+          "CDN-Cache-Control": sharedCache,
+          "Vercel-CDN-Cache-Control": sharedCache,
+        },
+      },
+    );
   } catch {
+    // Failures stay uncached so a transient provider outage is never pinned at
+    // the edge for the full success window.
     return NextResponse.json(
       {
         symbol,
@@ -117,7 +134,7 @@ export async function GET(request: NextRequest) {
         fetchedAt: null,
         message: "News is temporarily unavailable. Please try again later.",
       },
-      { status: 503 },
+      { status: 503, headers: { "Cache-Control": "no-store" } },
     );
   }
 }
