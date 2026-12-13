@@ -335,227 +335,251 @@ export function ActualTradePanel({
             : error
               ? "error"
               : "review";
+  const quoteSeconds = order
+    ? Math.max(0, Math.ceil((order.expiresAt - now) / 1_000))
+    : 0;
 
   return (
     <section
       className={`actual-trade-panel ${styles.swapPanel} ${className}`}
       aria-label={`Trade ${asset.symbol} on mainnet`}
     >
-      <div className={styles.swapHeading}>
-        <div>
-          <h3>Swap tokens</h3>
-        </div>
-        {auth.walletAddress && (
+      <div className={styles.compactHeader}>
+        <div
+          className="segmented"
+          role="group"
+          aria-label="Trade direction"
+          style={{ margin: 0, flex: 1 }}
+        >
           <button
             type="button"
-            className={styles.close}
-            aria-label="Refresh balances"
-            title="Refresh balances"
-            disabled={balancesLoading || Boolean(busy)}
-            onClick={refreshBalances}
+            className={outputToken.mint === asset.mint ? "active" : ""}
+            onClick={() => {
+              setInputToken(counterToken);
+              setOutputToken(issuerToken(asset));
+              setAmount("");
+            }}
+            disabled={Boolean(busy) || Boolean(pendingExecution)}
           >
-            <RefreshCw
-              size={14}
-              className={balancesLoading ? "spin" : ""}
-              aria-hidden="true"
-            />
+            Buy {asset.symbol}
           </button>
+          <button
+            type="button"
+            className={inputToken.mint === asset.mint ? "active" : ""}
+            onClick={() => {
+              setInputToken(issuerToken(asset));
+              setOutputToken(counterToken);
+              setAmount("");
+            }}
+            disabled={Boolean(busy) || Boolean(pendingExecution)}
+          >
+            Sell {asset.symbol}
+          </button>
+        </div>
+        {auth.walletAddress && (
+          <div className={styles.walletChip} title={auth.walletAddress}>
+            <span className={styles.walletDot} aria-hidden="true" />
+            <span>
+              {auth.walletAddress.slice(0, 4)}…{auth.walletAddress.slice(-4)}
+            </span>
+            <button
+              type="button"
+              className={styles.compactRefresh}
+              aria-label="Refresh balances"
+              title="Refresh balances"
+              disabled={balancesLoading || Boolean(busy)}
+              onClick={refreshBalances}
+            >
+              <RefreshCw
+                size={12}
+                className={balancesLoading ? "spin" : ""}
+                aria-hidden="true"
+              />
+            </button>
+          </div>
         )}
       </div>
+
       {!auth.walletAddress && (
         <div className="trading-auth-actions">
-          <button
-            className="btn"
-            onClick={auth.login}
-            disabled={!auth.configured || !auth.ready}
-          >
-            Sign in with Privy
-          </button>
-          {!auth.configured && (
-            <p className="fineprint">
-              Privy sign-in is not configured for this deployment. Connect an
-              existing wallet below.
-            </p>
+          {auth.configured && (
+            <button
+              className="btn"
+              onClick={auth.login}
+              disabled={!auth.ready}
+            >
+              Sign in with Privy
+            </button>
           )}
           <WalletButton />
         </div>
       )}
       {auth.walletAddress && !auth.canSign && (
-        <p className="notice">
+        <p className="notice" style={{ marginBottom: 0 }}>
           This wallet does not advertise compatible transaction signing. Update
           it or connect a compatible wallet to trade.
         </p>
       )}
-      {auth.walletAddress && (
-        <p className="fineprint">
-          Wallet {auth.walletAddress.slice(0, 6)}…{auth.walletAddress.slice(-4)}
-        </p>
-      )}
       {balancesError && (
-        <p className="notice error" role="alert">
+        <p className="notice error" role="alert" style={{ marginBottom: 0 }}>
           {balancesError}
         </p>
       )}
       {portfolio?.warnings?.map((warning) => (
-        <p className="fineprint" key={warning}>
+        <p className="fineprint" key={warning} style={{ marginTop: 0 }}>
           {warning}
         </p>
       ))}
-      <div className="segmented" role="group" aria-label="Trade direction">
-        <button
-          type="button"
-          className={outputToken.mint === asset.mint ? "active" : ""}
-          onClick={() => {
-            setInputToken(counterToken);
-            setOutputToken(issuerToken(asset));
-            setAmount("");
-          }}
-          disabled={Boolean(busy) || Boolean(pendingExecution)}
-        >
-          Buy {asset.symbol}
-        </button>
-        <button
-          type="button"
-          className={inputToken.mint === asset.mint ? "active" : ""}
-          onClick={() => {
-            setInputToken(issuerToken(asset));
-            setOutputToken(counterToken);
-            setAmount("");
-          }}
-          disabled={Boolean(busy) || Boolean(pendingExecution)}
-        >
-          Sell {asset.symbol}
-        </button>
-      </div>
-      <div className={styles.swapSide}>
-        <SwapTokenSelector
-          label="You pay"
-          token={inputToken}
-          otherMint={outputToken.mint}
-          disabled={Boolean(busy) || Boolean(pendingExecution)}
-          holdings={portfolio?.holdings}
-          walletConnected={Boolean(auth.walletAddress)}
-          balancesLoading={balancesLoading}
-          onChange={(token) => {
-            setInputToken(token);
-            setAmount("");
-            automaticInput.current = auth.walletAddress;
-          }}
-        />
-        <label className={styles.amountField}>
-          <span className={styles.label}>Amount to pay</span>
-          <input
-            inputMode="decimal"
-            type="text"
-            placeholder="0.00"
-            value={amount}
-            maxLength={40}
-            aria-invalid={Boolean(balanceError)}
-            disabled={Boolean(busy) || Boolean(pendingExecution)}
-            onChange={(event) => setAmount(event.target.value)}
-          />
-        </label>
-        <div className={styles.amountActions}>
-          <span>
-            {inputHolding
-              ? `Available ${maxAmount} ${inputToken.symbol}`
-              : balancesLoading
-                ? "Reading wallet…"
-                : auth.walletAddress
-                  ? "No available balance"
-                  : "Connect your wallet"}
-          </span>
-          <div>
-            <button
-              type="button"
-              disabled={
-                maxAmount === "0" || Boolean(busy) || Boolean(pendingExecution)
-              }
-              onClick={() => {
-                if (inputHolding?.decimals !== undefined)
-                  setAmount(
-                    fromTokenAmount(
-                      (
-                        BigInt(
-                          toTokenAmount(maxAmount, inputHolding.decimals),
-                        ) / BigInt(2)
-                      ).toString(),
-                      inputHolding.decimals,
-                    ),
-                  );
+
+      <div className={styles.swapBoxStack}>
+        <div className={styles.swapCard}>
+          <div className={styles.swapCardTop}>
+            <label htmlFor={`trade-pay-${asset.mint}`}>You pay</label>
+            <div className={styles.swapCardMeta}>
+              <span>
+                {inputHolding
+                  ? `Avail ${maxAmount}`
+                  : balancesLoading
+                    ? "Reading wallet…"
+                    : auth.walletAddress
+                      ? "No balance"
+                      : "Wallet not connected"}
+              </span>
+              {maxAmount !== "0" && (
+                <span className={styles.quickPills}>
+                  <button
+                    type="button"
+                    className={styles.quickPill}
+                    disabled={Boolean(busy) || Boolean(pendingExecution)}
+                    onClick={() => {
+                      if (inputHolding?.decimals !== undefined)
+                        setAmount(
+                          fromTokenAmount(
+                            (
+                              BigInt(
+                                toTokenAmount(maxAmount, inputHolding.decimals),
+                              ) / BigInt(2)
+                            ).toString(),
+                            inputHolding.decimals,
+                          ),
+                        );
+                    }}
+                  >
+                    50%
+                  </button>
+                  <button
+                    type="button"
+                    className={styles.quickPill}
+                    disabled={Boolean(busy) || Boolean(pendingExecution)}
+                    onClick={() => setAmount(maxAmount)}
+                  >
+                    Max
+                  </button>
+                </span>
+              )}
+            </div>
+          </div>
+          <div className={styles.swapCardMain}>
+            <SwapTokenSelector
+              compact
+              label="You pay"
+              token={inputToken}
+              otherMint={outputToken.mint}
+              disabled={Boolean(busy) || Boolean(pendingExecution)}
+              holdings={portfolio?.holdings}
+              walletConnected={Boolean(auth.walletAddress)}
+              balancesLoading={balancesLoading}
+              onChange={(token) => {
+                setInputToken(token);
+                setAmount("");
+                automaticInput.current = auth.walletAddress;
               }}
+            />
+            <input
+              id={`trade-pay-${asset.mint}`}
+              className={styles.compactAmountInput}
+              inputMode="decimal"
+              type="text"
+              placeholder="0.00"
+              value={amount}
+              maxLength={40}
+              aria-invalid={Boolean(balanceError)}
+              disabled={Boolean(busy) || Boolean(pendingExecution)}
+              onChange={(event) => setAmount(event.target.value)}
+            />
+          </div>
+          {inputToken.mint === MAINNET_SOL_MINT && (
+            <p className="fineprint" style={{ marginTop: 0 }}>
+              0.01 SOL reserved for network fees and account rent.
+            </p>
+          )}
+        </div>
+
+        <button
+          type="button"
+          className={styles.compactReverse}
+          disabled={Boolean(busy) || Boolean(pendingExecution)}
+          onClick={() => {
+            setInputToken(outputToken);
+            setOutputToken(inputToken);
+            setAmount("");
+          }}
+          aria-label="Reverse swap tokens"
+        >
+          <svg
+            width="14"
+            height="14"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            aria-hidden="true"
+          >
+            <path d="M8 3v16m-4-4 4 4 4-4M16 21V5m-4 4 4-4 4 4" />
+          </svg>
+        </button>
+
+        <div className={styles.swapCard}>
+          <div className={styles.swapCardTop}>
+            <span>You receive</span>
+            <span>
+              {order
+                ? `Live quote · ${quoteSeconds}s`
+                : "Quoted before signing"}
+            </span>
+          </div>
+          <div className={styles.swapCardMain}>
+            <SwapTokenSelector
+              compact
+              label="You receive"
+              token={outputToken}
+              otherMint={inputToken.mint}
+              disabled={Boolean(busy) || Boolean(pendingExecution)}
+              onChange={setOutputToken}
+              holdings={portfolio?.holdings}
+              walletConnected={Boolean(auth.walletAddress)}
+              balancesLoading={balancesLoading}
+            />
+            <div
+              className={styles.compactReceiveValue}
+              data-empty={!order}
+              aria-live="polite"
             >
-              Half
-            </button>
-            <button
-              type="button"
-              disabled={
-                maxAmount === "0" || Boolean(busy) || Boolean(pendingExecution)
-              }
-              onClick={() => setAmount(maxAmount)}
-            >
-              Max
-            </button>
+              {order ? fromTokenAmount(order.outAmount, order.outputDecimals) : "0.00"}
+            </div>
           </div>
         </div>
-        {inputToken.mint === MAINNET_SOL_MINT && (
-          <p className="fineprint">
-            Max keeps 0.01 SOL for fees and account rent. The live route
-            confirms the actual cost.
-          </p>
-        )}
       </div>
-      <button
-        type="button"
-        className={styles.reverse}
-        disabled={Boolean(busy) || Boolean(pendingExecution)}
-        onClick={() => {
-          setInputToken(outputToken);
-          setOutputToken(inputToken);
-          setAmount("");
-        }}
-        aria-label="Reverse swap tokens"
-      >
-        <svg
-          width="16"
-          height="16"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.8"
-          aria-hidden="true"
-        >
-          <path d="M8 3v16m-4-4 4 4 4-4M16 21V5m-4 4 4-4 4 4" />
-        </svg>
-      </button>
-      <div className={styles.swapSide}>
-        <SwapTokenSelector
-          label="You receive"
-          token={outputToken}
-          otherMint={inputToken.mint}
-          disabled={Boolean(busy) || Boolean(pendingExecution)}
-          onChange={setOutputToken}
-          holdings={portfolio?.holdings}
-          walletConnected={Boolean(auth.walletAddress)}
-          balancesLoading={balancesLoading}
-        />
-        <div className={styles.receiveAmount}>
-          {order ? fromTokenAmount(order.outAmount, order.outputDecimals) : "—"}
-        </div>
-        <p className="fineprint">
-          {order
-            ? "Quote from a live route"
-            : "Get a live quote to see your amount"}
-        </p>
-      </div>
+
       {balanceError && (
-        <p className="notice error" role="alert">
+        <p className="notice error" role="alert" style={{ marginBottom: 0 }}>
           {balanceError}
         </p>
       )}
+
       {!order && (
         <button
-          className="btn"
+          className="btn full"
           disabled={
             !auth.canSign ||
             !amount ||
@@ -571,23 +595,10 @@ export function ActualTradePanel({
           {busy === "quote" ? "Finding live route…" : "Review live quote"}
         </button>
       )}
+
       {order && (
-        <div className="trade-summary">
-          <dl>
-            <div>
-              <dt>You pay</dt>
-              <dd>
-                {fromTokenAmount(order.inAmount, order.inputDecimals)}{" "}
-                {order.inputSymbol}
-              </dd>
-            </div>
-            <div>
-              <dt>Estimated received</dt>
-              <dd>
-                {fromTokenAmount(order.outAmount, order.outputDecimals)}{" "}
-                {order.outputSymbol}
-              </dd>
-            </div>
+        <div className={styles.quoteReviewBox}>
+          <dl className={styles.quoteReviewList}>
             {order.otherAmountThreshold && (
               <div>
                 <dt>Minimum received</dt>
@@ -601,61 +612,62 @@ export function ActualTradePanel({
               </div>
             )}
             <div>
-              <dt>Slippage limit</dt>
-              <dd>{(order.slippageBps / 100).toFixed(2)}%</dd>
-            </div>
-            <div>
-              <dt>Swap fee</dt>
-              <dd>{(order.feeBps / 100).toFixed(2)}%</dd>
+              <dt>Slippage · Fee</dt>
+              <dd>
+                {(order.slippageBps / 100).toFixed(2)}% max ·{" "}
+                {(order.feeBps / 100).toFixed(2)}%
+              </dd>
             </div>
             <div>
               <dt>Route</dt>
-              <dd>{order.router}</dd>
-            </div>
-            <div>
-              <dt>Quote validity</dt>
               <dd>
-                {Math.max(0, Math.ceil((order.expiresAt - now) / 1_000))}s
+                {order.router}
+                {order.transactionVersion != null
+                  ? ` · V${order.transactionVersion}`
+                  : ""}
+                {order.simulation?.status === "passed" ? " · Preflight OK" : ""}
               </dd>
             </div>
+            <div>
+              <dt>Quote valid</dt>
+              <dd>{quoteSeconds}s</dd>
+            </div>
           </dl>
-          <p className="fineprint">
-            {order.simulation?.status === "passed"
-              ? "Mainnet preflight passed. "
-              : ""}
-            Network fees and token-account rent may also apply. Your wallet
-            shows the final transaction before you approve.
-          </p>
-          <button
-            className="btn"
-            disabled={
-              Boolean(busy) ||
-              Boolean(pendingExecution) ||
-              pendingStorageError ||
-              !canApproveTrade(order, auth.walletAddress, now)
-            }
-            onClick={() => void approveTrade()}
-          >
-            {busy === "sign"
-              ? "Approve in your wallet…"
-              : busy === "execute"
-                ? "Confirming on Solana…"
-                : "Approve actual trade in wallet"}
-          </button>
-          {!busy && (
+          <div className={styles.actionRow}>
             <button
-              type="button"
-              className="btn secondary"
-              aria-label="Refresh quote"
-              title="Refresh quote"
-              onClick={() => void requestQuote()}
+              className="btn"
+              disabled={
+                Boolean(busy) ||
+                Boolean(pendingExecution) ||
+                pendingStorageError ||
+                !canApproveTrade(order, auth.walletAddress, now)
+              }
+              onClick={() => void approveTrade()}
             >
-              <RefreshCw size={14} aria-hidden="true" />
+              {busy === "sign"
+                ? "Approve in wallet…"
+                : busy === "execute"
+                  ? "Confirming on Solana…"
+                  : quoteSeconds <= 0
+                    ? "Quote expired"
+                    : "Approve trade in wallet"}
             </button>
-          )}
+            {!busy && (
+              <button
+                type="button"
+                className={`btn secondary ${styles.refreshBtn}`}
+                aria-label="Refresh quote"
+                title="Refresh quote"
+                onClick={() => void requestQuote()}
+              >
+                <RefreshCw size={14} aria-hidden="true" />
+              </button>
+            )}
+          </div>
         </div>
       )}
-      {transferOrder && (
+
+      {transferOrder && transferPhase !== "review" && (
         <TradeTransfer
           phase={transferPhase}
           input={inputToken}
@@ -673,19 +685,21 @@ export function ActualTradePanel({
         />
       )}
       {error && (
-        <p className="notice error" role="alert">
+        <p className="notice error" role="alert" style={{ marginBottom: 0 }}>
           {error}
         </p>
       )}
       {pendingStorageError && (
-        <p className="notice error" role="alert">
+        <p className="notice error" role="alert" style={{ marginBottom: 0 }}>
           This browser could not read the previous swap state. Check wallet
           activity and browser storage before placing another actual trade.
         </p>
       )}
       {pendingExecution && (
-        <div className="stack" role="alert">
-          <p className="notice">{UNKNOWN_TRADE_MESSAGE}</p>
+        <div className="stack" role="alert" style={{ gap: 8 }}>
+          <p className="notice" style={{ marginBottom: 0 }}>
+            {UNKNOWN_TRADE_MESSAGE}
+          </p>
           <a
             className="text-link"
             href={`https://solscan.io/account/${encodeURIComponent(pendingExecution.walletAddress)}`}
@@ -703,16 +717,10 @@ export function ActualTradePanel({
           >
             I checked my wallet activity
           </button>
-          <p className="fineprint">
-            Kite will not retry the signed swap. This check remains required
-            when you return to a trade screen in this browser.
-          </p>
         </div>
       )}
-      <p className="fineprint">
-        Orders use raw token units. For xStocks, these can differ from your
-        wallet’s adjusted balance after dividends or stock splits. Assets stay
-        in your wallet.
+      <p className="fineprint" style={{ marginTop: 0 }}>
+        Non-custodial · raw token units settle directly to your wallet.
       </p>
     </section>
   );

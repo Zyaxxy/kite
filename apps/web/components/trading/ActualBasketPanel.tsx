@@ -20,11 +20,23 @@ import {
 import { kiteClient } from "../kite/api-client";
 import { RouteHealthReport } from "../kite/RouteHealth";
 import { useRouteHealth } from "../kite/useRouteHealth";
-import GlideSelect from "../ui/GlideSelect";
 import { MAINNET_SOL_MINT, MAINNET_USDT_MINT } from "@kite/sdk";
 import styles from "./swap-tokens.module.css";
 
-export function ActualBasketPanel({ basket }: { basket: MarketBasket }) {
+const SLIPPAGE_OPTIONS = [
+  { value: "50", label: "0.5%" },
+  { value: "100", label: "1%" },
+  { value: "200", label: "2%" },
+  { value: "300", label: "3%" },
+] as const;
+
+export function ActualBasketPanel({
+  basket,
+  onAmountPreviewUsd,
+}: {
+  basket: MarketBasket;
+  onAmountPreviewUsd?: (usd: number | null) => void;
+}) {
   const flow = useComposedTransaction(),
     { auth } = flow;
   const balances = useWalletPortfolio(auth.walletAddress);
@@ -96,6 +108,13 @@ export function ActualBasketPanel({ basket }: { basket: MarketBasket }) {
       : null);
   const availableUsd =
     tokenPriceUsd === null ? null : Number(availableAmount) * tokenPriceUsd;
+  const enteredUsd =
+    tokenPriceUsd !== null && Number(amount) > 0
+      ? Number(amount) * tokenPriceUsd
+      : null;
+  useEffect(() => {
+    onAmountPreviewUsd?.(enteredUsd);
+  }, [enteredUsd, onAmountPreviewUsd]);
   const suggestedUsd =
     availableUsd !== null && Number.isFinite(availableUsd) && availableUsd > 0
       ? Math.min(
@@ -144,176 +163,287 @@ export function ActualBasketPanel({ basket }: { basket: MarketBasket }) {
       setQuoting(false);
     }
   }
+  const orderSeconds = order
+    ? Math.max(0, Math.ceil((order.expiresAt - now) / 1000))
+    : 0;
+
   return (
     <section
-      className="stack"
-      style={{ gap: 16 }}
+      className={styles.swapPanel}
       aria-label="Review basket purchase"
     >
-      <div>
-        <h3>Your basket, in your wallet.</h3>
-        <p className="fineprint">
-          Review the complete allocation, fees and transaction count before
-          signing. The review selects a single transaction when it fits, or a
-          Jito bundle when more capacity is needed.
-        </p>
-      </div>
-      <SwapTokenSelector
-        label="Pay with"
-        token={token}
-        otherMint=""
-        disabled={disabled}
-        onChange={setToken}
-        holdings={balances.portfolio?.holdings}
-        walletConnected={Boolean(auth.walletAddress)}
-        balancesLoading={balances.loading}
-      />
-      <label className="form-field">
-        <span className="flex-between">
-          <span>Amount in {token.symbol}</span>
-          {suggestedDisplay && (
-            <span className={styles.amountSuggestion}>
-              <small>Suggested</small>
-              <button
-                type="button"
-                disabled={disabled}
-                aria-label={`Use suggested amount ${suggestedDisplay} ${token.symbol}`}
-                onClick={() => setAmount(suggestedDisplay)}
-              >
-                {suggestedDisplay}
-              </button>
+      {auth.walletAddress && (
+        <div className={styles.compactHeader}>
+          <span className="muted" style={{ fontSize: 11 }}>
+            {basket.assets.length} direct wallet tokens
+          </span>
+          <div className={styles.walletChip} title={auth.walletAddress}>
+            <span className={styles.walletDot} aria-hidden="true" />
+            <span>
+              {auth.walletAddress.slice(0, 4)}…{auth.walletAddress.slice(-4)}
             </span>
-          )}
-        </span>
-        <input
-          inputMode="decimal"
-          name="basket-amount"
-          autoComplete="off"
-          value={amount}
-          onChange={(e) => setAmount(e.target.value)}
-          maxLength={40}
-          disabled={disabled}
-          placeholder="0.00"
-        />
-      </label>
-      <label className="form-field">
-        <span>Maximum slippage per asset</span>
-        <GlideSelect
-          ariaLabel="Maximum slippage per asset"
-          value={slippage}
-          disabled={disabled}
-          onChange={setSlippage}
-          options={[
-            { value: "50", label: "0.5%" },
-            { value: "100", label: "1%" },
-            { value: "200", label: "2%" },
-            { value: "300", label: "3%" },
-          ]}
-        />
-      </label>
-      <RouteHealthReport input={routeInput} {...routeHealth} />
+            <button
+              type="button"
+              className={styles.compactRefresh}
+              aria-label="Refresh wallet balances"
+              title="Refresh wallet balances"
+              disabled={balances.loading || disabled}
+              onClick={balances.refresh}
+            >
+              <RefreshCw
+                size={12}
+                className={balances.loading ? "spin" : ""}
+                aria-hidden="true"
+              />
+            </button>
+          </div>
+        </div>
+      )}
+
+      <div className={styles.swapCard}>
+        <div className={styles.swapCardTop}>
+          <label htmlFor="basket-pay-amount">Pay with</label>
+          <div className={styles.swapCardMeta}>
+            <span>
+              {auth.walletAddress
+                ? balances.loading
+                  ? "Reading wallet…"
+                  : `Avail ${availableAmount} ${token.symbol}`
+                : "Connect wallet"}
+            </span>
+            <span className={styles.quickPills}>
+              {suggestedDisplay && (
+                <button
+                  type="button"
+                  className={styles.quickPill}
+                  disabled={disabled}
+                  aria-label={`Use suggested amount ${suggestedDisplay} ${token.symbol}`}
+                  onClick={() => setAmount(suggestedDisplay)}
+                >
+                  {suggestedDisplay}
+                </button>
+              )}
+              {Number(availableAmount) > 0 && (
+                <button
+                  type="button"
+                  className={styles.quickPill}
+                  disabled={disabled}
+                  onClick={() => setAmount(availableAmount)}
+                >
+                  Max
+                </button>
+              )}
+            </span>
+          </div>
+        </div>
+        <div className={styles.swapCardMain}>
+          <SwapTokenSelector
+            compact
+            label="Pay with"
+            token={token}
+            otherMint=""
+            disabled={disabled}
+            onChange={setToken}
+            holdings={balances.portfolio?.holdings}
+            walletConnected={Boolean(auth.walletAddress)}
+            balancesLoading={balances.loading}
+          />
+          <input
+            id="basket-pay-amount"
+            className={styles.compactAmountInput}
+            inputMode="decimal"
+            name="basket-amount"
+            autoComplete="off"
+            value={amount}
+            onChange={(e) => setAmount(e.target.value)}
+            maxLength={40}
+            disabled={disabled}
+            placeholder="0.00"
+          />
+        </div>
+        {enteredUsd !== null && (
+          <div className={styles.swapCardTop}>
+            <span>
+              ~${enteredUsd.toLocaleString("en-US", { maximumFractionDigits: 2 })}{" "}
+              across {basket.assets.length} stocks
+            </span>
+            {basket.assets.length > 0 && (
+              <span>
+                ~$
+                {(enteredUsd / basket.assets.length).toLocaleString("en-US", {
+                  maximumFractionDigits: 2,
+                })}{" "}
+                avg
+              </span>
+            )}
+          </div>
+        )}
+      </div>
+
+      <div className={styles.slippageRow}>
+        <span className={styles.slippageLabel}>Max slippage / asset</span>
+        <div
+          className={styles.slippagePills}
+          role="group"
+          aria-label="Maximum slippage per asset"
+        >
+          {SLIPPAGE_OPTIONS.map((opt) => (
+            <button
+              key={opt.value}
+              type="button"
+              disabled={disabled}
+              aria-pressed={slippage === opt.value}
+              onClick={() => setSlippage(opt.value)}
+            >
+              {opt.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <RouteHealthReport compact input={routeInput} {...routeHealth} />
+
+      {!order &&
+        enteredUsd !== null &&
+        basket.assets.length > 0 && (
+          <div className={styles.splitPreview} aria-label="Allocation split preview">
+            {basket.assets.slice(0, 6).map(({ asset, weight }) => (
+              <span className={styles.splitChip} key={asset.mint}>
+                <span>{asset.symbol}</span>
+                <strong>
+                  $
+                  {((enteredUsd * weight) / 10_000).toLocaleString("en-US", {
+                    maximumFractionDigits: 2,
+                  })}
+                </strong>
+              </span>
+            ))}
+            {basket.assets.length > 6 && (
+              <span className={styles.splitChip}>
+                +{basket.assets.length - 6} more
+              </span>
+            )}
+          </div>
+        )}
+
       {order && (
-        <div className="stack" style={{ gap: 10 }}>
+        <div className={styles.quoteReviewBox}>
           {"kind" in order && order.kind === "bundle" ? (
-            <div className="notice" role="note">
+            <div className="notice warning" role="note" style={{ marginBottom: 0, padding: "9px 11px", fontSize: 11 }}>
               <div>
                 <strong>
                   {order.transactions.length} V{order.transactionVersion}{" "}
-                  transactions · Jito bundle
+                  transactions · Jito bundle · Tip {order.tipLamports / 1e9} SOL
                 </strong>
-                <p>{order.atomicityWarning}</p>
-                <p>
-                  Jito tip: {order.tipLamports / 1e9} SOL. Your wallet may
-                  request each approval separately.
-                </p>
+                <p style={{ marginTop: 4 }}>{order.atomicityWarning}</p>
               </div>
             </div>
           ) : (
-            <p className="fineprint">
-              One atomic V{order.transactionVersion} transaction · no Jito tip.
-              If a swap fails, the purchase reverts; network fees may still
-              apply.
-            </p>
-          )}
-          {order.outputs.map((output) => (
-            <div className="flex-between" key={output.mint}>
-              <span>
-                {output.symbol}
-                {output.mint === order.inputMint ? " · retained" : ""}
-              </span>
-              <strong>
-                {fromTokenAmount(output.minimumAmount, output.decimals)}
-              </strong>
+            <div className={styles.swapCardTop} style={{ color: "var(--up)", fontWeight: 600 }}>
+              <span>1 atomic V{order.transactionVersion} tx · No Jito tip</span>
+              <span>{orderSeconds}s</span>
             </div>
-          ))}
-          <p className="fineprint">
-            Pay up to {fromTokenAmount(
-              order.inputMint === MAINNET_SOL_MINT
-                ? order.inAmount
-                : basketInputDebitBounds(BigInt(order.inAmount)).maximum.toString(),
-              order.inputDecimals,
-            )}{" "}
-            {token.symbol}. Priority fee up to {order.priorityFeeLamports / 1e9}{" "}
-            SOL, plus network fees and any new token-account rent. Review the
-            total in your wallet.
-          </p>
-          <button
-            className="btn full"
-            disabled={
-              disabled ||
-              !auth.supportedTransactionVersions.includes(
-                order.transactionVersion,
-              ) ||
-              order.expiresAt <= now
-            }
-            onClick={async () => {
-              if (await flow.execute(order)) balances.refresh();
-              setOrder(null);
-            }}
-          >
-            {flow.busy
-              ? "Confirming…"
-              : order.expiresAt <= now
-                ? "Review expired"
-                : "Approve & buy basket"}
-          </button>
+          )}
+          <div className={styles.outputsGrid} aria-label="Minimum received per asset">
+            {order.outputs.map((output) => (
+              <div className={styles.outputCell} key={output.mint}>
+                <span>
+                  {output.symbol}
+                  {output.mint === order.inputMint ? " · kept" : ""}
+                </span>
+                <strong>
+                  {fromTokenAmount(output.minimumAmount, output.decimals)}
+                </strong>
+              </div>
+            ))}
+          </div>
+          <dl className={styles.quoteReviewList}>
+            <div>
+              <dt>Max spend</dt>
+              <dd>
+                {fromTokenAmount(
+                  order.inputMint === MAINNET_SOL_MINT
+                    ? order.inAmount
+                    : basketInputDebitBounds(BigInt(order.inAmount)).maximum.toString(),
+                  order.inputDecimals,
+                )}{" "}
+                {token.symbol}
+              </dd>
+            </div>
+            <div>
+              <dt>Priority fee cap</dt>
+              <dd>{order.priorityFeeLamports / 1e9} SOL + rent</dd>
+            </div>
+          </dl>
+          <div className={styles.actionRow}>
+            <button
+              className="btn"
+              disabled={
+                disabled ||
+                !auth.supportedTransactionVersions.includes(
+                  order.transactionVersion,
+                ) ||
+                order.expiresAt <= now
+              }
+              onClick={async () => {
+                if (await flow.execute(order)) balances.refresh();
+                setOrder(null);
+              }}
+            >
+              {flow.busy
+                ? "Confirming…"
+                : order.expiresAt <= now
+                  ? "Review expired"
+                  : "Approve & buy basket"}
+            </button>
+            <button
+              type="button"
+              className={`btn secondary ${styles.refreshBtn}`}
+              aria-label="Refresh review"
+              title="Refresh review"
+              disabled={disabled || routeHealth.loading}
+              onClick={review}
+            >
+              <RefreshCw size={14} aria-hidden="true" />
+            </button>
+          </div>
         </div>
       )}
+
       {!auth.walletAddress && auth.privyConfigured ? (
         <button className="btn full" onClick={auth.login}>
           Sign in to buy
         </button>
-      ) : (
+      ) : !order ? (
         <button
-          className={`btn ${order ? "secondary" : ""} full`}
-          aria-label={order ? "Refresh review" : undefined}
-          title={order ? "Refresh review" : undefined}
+          className="btn full"
           disabled={disabled || routeHealth.loading || !auth.canSign || !amount}
           onClick={review}
         >
-          {quoting ? (
-            "Building your complete basket…"
-          ) : routeHealth.loading ? (
-            "Waiting for route check…"
-          ) : order ? (
-            <RefreshCw size={14} aria-hidden="true" />
-          ) : (
-            "Review basket purchase"
-          )}
+          {quoting
+            ? "Building your complete basket…"
+            : routeHealth.loading
+              ? "Waiting for route check…"
+              : "Review basket purchase"}
         </button>
-      )}
+      ) : null}
+
       {!auth.walletAddress && (
-        <p className="fineprint">
+        <p className="fineprint" style={{ marginTop: 0 }}>
           Sign in or connect a wallet in the header to buy with your tokens.
         </p>
       )}
       {auth.walletAddress && !auth.canSign && (
-        <p className="notice">
+        <p className="notice" style={{ marginBottom: 0 }}>
           This wallet does not advertise compatible transaction signing. Update
           it or connect a compatible wallet to buy.
         </p>
       )}
-      {balances.error && <p className="fineprint">{balances.error}</p>}
+      {balances.error && (
+        <p className="fineprint" style={{ marginTop: 0 }}>
+          {balances.error}
+        </p>
+      )}
       <TransactionFeedback flow={flow} />
       {flow.message?.startsWith("No Jupiter route from ") ? (
         <Link href="/baskets" className="text-link">

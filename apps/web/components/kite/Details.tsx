@@ -1,14 +1,14 @@
 "use client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ArrowLeft,
   ArrowUpRight,
   Bookmark,
   Check,
+  Copy,
   ExternalLink,
-  Info,
   ShieldCheck,
   AlertTriangle,
   AlertOctagon,
@@ -19,41 +19,112 @@ import {
   RefreshCw,
 } from "lucide-react";
 import {
-  encodeBasketShareCode,
+  calculateBasket24hGrowth,
   calculateBasketRebalance,
+  encodeBasketShareCode,
   formatSocialUrl,
+  type BasketPerformance,
+  type BasketTimeframe,
+  type MarketAsset,
+  type StockResearch,
 } from "@kite/sdk";
 import { useKite } from "./State";
-import type { MarketAsset } from "@kite/sdk";
 import {
   AssetAvatar,
-  AssetName,
   Change,
   compactMoney,
   Empty,
   money,
 } from "./MarketUI";
 import { MarketStatus } from "./Discover";
-import { OrbitArt } from "./Brand";
 import { ActualBasketPanel } from "../trading/ActualBasketPanel";
 import { ActualTradePanel } from "../trading/ActualTradePanel";
 import { useBaskets } from "./useBaskets";
-import { StockResearchPanel } from "./StockResearch";
+import { useRouteCoverage } from "./useRouteHealth";
+import { ResearchRange, StockResearchPanel } from "./StockResearch";
 import { PaperSwap } from "./PaperSwap";
 import { researchClient } from "./research-client";
 import { BasketPerformancePanel } from "./BasketPerformancePanel";
-import { RwaInsightsPanel } from "./RwaInsightsPanel";
+import styles from "../trading/swap-tokens.module.css";
+
+const TIMEFRAME_SHORT: Record<BasketTimeframe, string> = {
+  "24h": "24H",
+  "7d": "7D",
+  "30d": "1M",
+  "90d": "3M",
+  "1y": "1Y",
+  ytd: "YTD",
+};
+
+const MIX_PALETTE = [
+  "var(--accent)",
+  "var(--up)",
+  "#4c8a72",
+  "#84a98c",
+  "#c9a227",
+  "#6d7f78",
+];
+
+function formatSignedPct(value: number, digits = 2): string {
+  const threshold = 0.5 * 10 ** -digits;
+  const clean = Math.abs(value) < threshold ? 0 : value;
+  return `${clean >= 0 ? "+" : ""}${clean.toFixed(digits)}%`;
+}
+
+function issuerLabel(issuer: MarketAsset["issuer"], customName?: string | null) {
+  switch (issuer) {
+    case "xstocks":
+      return "xStocks";
+    case "prestocks":
+      return "PreStocks";
+    case "ondo":
+      return "Ondo RWA";
+    case "backpack":
+      return "Backpack";
+    case "commodities":
+      return "Commodities";
+    case "tessera":
+      return "Tessera";
+    case "securitize":
+      return "Securitize";
+    default:
+      return customName || "Tokenized";
+  }
+}
+
+function kindLabel(kind: MarketAsset["kind"]) {
+  switch (kind) {
+    case "pre-ipo":
+      return "Pre-IPO";
+    case "etf":
+      return "ETF";
+    case "equity":
+      return "Equity";
+    case "commodity":
+      return "Commodity";
+    case "treasury":
+      return "Treasury";
+    default:
+      return "Tokenized RWA";
+  }
+}
 
 export function PaperTrade({ asset }: { asset: MarketAsset }) {
   const { paper, trade, swap, snapshot, hydrated, accountReadFailed } =
     useKite();
-  const [side, setSide] = useState<"buy" | "sell">("buy");
+  const [tab, setTab] = useState<"buy" | "sell" | "swap">("buy");
   const [amount, setAmount] = useState("100");
   const [review, setReview] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const side = tab === "sell" ? "sell" : "buy";
   const value = Number(amount);
   const quantity = asset.priceUsd ? value / asset.priceUsd : null;
   const position = paper.positions.find((p) => p.mint === asset.mint);
+  const maxUsd =
+    side === "buy"
+      ? paper.cashUsd
+      : (position?.quantity ?? 0) * (asset.priceUsd ?? 0);
+
   const submit = () => {
     setError(null);
     try {
@@ -82,154 +153,196 @@ export function PaperTrade({ asset }: { asset: MarketAsset }) {
       setReview(false);
     }
   };
+
   return (
-    <>
+    <div className={styles.swapPanel}>
       {asset.tradingHalted && (
-        <div className="notice error" style={{ marginTop: 15 }}>
+        <div className="notice error" style={{ marginBottom: 0 }}>
           {asset.tradingNotice ??
             "The issuer has paused this asset. Paper trading is disabled."}
         </div>
       )}
       <div
-        className="filter-tabs"
+        className="segmented"
         role="group"
-        aria-label="Paper order side"
-        style={{ margin: "18px 0" }}
+        aria-label="Paper order mode"
+        style={{ margin: 0 }}
       >
-        {(["buy", "sell"] as const).map((s) => (
+        {(["buy", "sell", "swap"] as const).map((modeTab) => (
           <button
-            key={s}
-            className={side === s ? "active" : ""}
-            aria-pressed={side === s}
+            key={modeTab}
+            type="button"
+            className={tab === modeTab ? "active" : ""}
+            aria-pressed={tab === modeTab}
             onClick={() => {
-              setSide(s);
+              setTab(modeTab);
               setReview(false);
               setError(null);
             }}
           >
-            {s === "buy" ? "Buy" : "Sell"} {asset.symbol}
+            {modeTab === "buy"
+              ? `Buy`
+              : modeTab === "sell"
+                ? `Sell`
+                : "Swap"}
           </button>
         ))}
       </div>
-      <label className="field-label" htmlFor="paper-amount">
-        <span>{review ? "Review your paper order" : "Amount"}</span>
-        <span>Virtual USD</span>
-      </label>
-      <div className="amount-field">
-        <input
-          id="paper-amount"
-          inputMode="decimal"
-          type="number"
-          min="0.01"
-          step="0.01"
-          placeholder="0.00"
-          value={amount}
-          readOnly={review}
-          onChange={(e) => {
-            setAmount(e.target.value);
-            setReview(false);
-            setError(null);
-          }}
+
+      {tab === "swap" ? (
+        <PaperSwap
+          inline
+          asset={asset}
+          assets={snapshot?.assets ?? []}
+          account={paper}
+          onSwap={swap}
+          disabled={!hydrated || accountReadFailed}
         />
-        <span>USD</span>
-      </div>
-      {!review && (
-        <div className="amount-presets">
-          {[25, 100, 250].map((v) => (
-            <button key={v} onClick={() => setAmount(String(v))}>
-              ${v}
+      ) : (
+        <>
+          <div className={styles.swapBoxStack}>
+            <div className={styles.swapCard}>
+              <div className={styles.swapCardTop}>
+                <label htmlFor="paper-amount">
+                  {review ? "Confirm USD amount" : "Amount (Virtual USD)"}
+                </label>
+                <div className={styles.swapCardMeta}>
+                  <span>
+                    {side === "buy"
+                      ? `Cash ${money(paper.cashUsd)}`
+                      : `Held ${(position?.quantity ?? 0).toFixed(4)} ${asset.symbol}`}
+                  </span>
+                </div>
+              </div>
+              <div className={styles.swapCardMain}>
+                <span className={styles.compactTrigger} style={{ cursor: "default" }}>
+                  <span className={styles.compactSymbol}>USD</span>
+                </span>
+                <input
+                  id="paper-amount"
+                  className={styles.compactAmountInput}
+                  inputMode="decimal"
+                  type="number"
+                  min="0.01"
+                  step="0.01"
+                  placeholder="0.00"
+                  value={amount}
+                  readOnly={review}
+                  onChange={(e) => {
+                    setAmount(e.target.value);
+                    setReview(false);
+                    setError(null);
+                  }}
+                />
+              </div>
+              {!review && (
+                <div className={styles.swapCardTop}>
+                  <span>Quick amount</span>
+                  <div className={styles.quickPills}>
+                    {[25, 100, 250].map((v) => (
+                      <button
+                        key={v}
+                        type="button"
+                        className={styles.quickPill}
+                        onClick={() => setAmount(String(v))}
+                      >
+                        ${v}
+                      </button>
+                    ))}
+                    <button
+                      type="button"
+                      className={styles.quickPill}
+                      onClick={() =>
+                        setAmount(String(Math.floor(maxUsd * 100) / 100))
+                      }
+                    >
+                      Max
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div className={styles.swapCard}>
+              <div className={styles.swapCardTop}>
+                <span>
+                  {side === "buy"
+                    ? `Estimated ${asset.symbol}`
+                    : "Virtual cash returned"}
+                </span>
+                <span>{money(asset.priceUsd)} / token</span>
+              </div>
+              <div className={styles.swapCardMain}>
+                <span className={styles.compactTrigger} style={{ cursor: "default" }}>
+                  <span className={styles.compactSymbol}>
+                    {side === "buy" ? asset.symbol : "USD"}
+                  </span>
+                </span>
+                <div
+                  className={styles.compactReceiveValue}
+                  data-empty={!(value > 0 && asset.priceUsd)}
+                >
+                  {side === "buy"
+                    ? quantity != null && Number.isFinite(quantity) && value > 0
+                      ? quantity.toFixed(6)
+                      : "0.00"
+                    : value > 0
+                      ? value.toFixed(2)
+                      : "0.00"}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {error && (
+            <div className="notice error" role="alert" style={{ marginBottom: 0 }}>
+              {error}
+            </div>
+          )}
+
+          <div className={styles.actionRow}>
+            <button
+              className="btn full"
+              onClick={submit}
+              disabled={
+                !hydrated ||
+                accountReadFailed ||
+                asset.tradingHalted ||
+                !asset.priceUsd ||
+                !(value > 0)
+              }
+            >
+              {review ? (
+                <>
+                  <Check size={15} />
+                  Confirm paper {side}
+                </>
+              ) : (
+                <>
+                  Review paper {side}
+                  <ArrowUpRight size={15} />
+                </>
+              )}
             </button>
-          ))}
-          <button
-            onClick={() =>
-              setAmount(
-                String(
-                  Math.floor(
-                    (side === "buy"
-                      ? paper.cashUsd
-                      : (position?.quantity ?? 0) * (asset.priceUsd ?? 0)) *
-                      100,
-                  ) / 100,
-                ),
-              )
-            }
-          >
-            Max
-          </button>
-        </div>
+            {review && (
+              <button
+                type="button"
+                className="btn secondary"
+                onClick={() => setReview(false)}
+              >
+                Edit
+              </button>
+            )}
+          </div>
+          <p className="fineprint" style={{ marginTop: 0 }}>
+            Simulated at latest market price · no fees, slippage, or real funds.
+          </p>
+        </>
       )}
-      <div className="trade-summary">
-        <div>
-          <span>Current reference price</span>
-          <span>{money(asset.priceUsd)}</span>
-        </div>
-        <div>
-          <span>Estimated paper units</span>
-          <span>
-            {quantity != null && Number.isFinite(quantity)
-              ? quantity.toFixed(6)
-              : "—"}
-          </span>
-        </div>
-        <div>
-          <span>
-            {side === "buy" ? "Available paper cash" : "Paper units held"}
-          </span>
-          <span>
-            {side === "buy"
-              ? money(paper.cashUsd)
-              : (position?.quantity ?? 0).toFixed(6)}
-          </span>
-        </div>
-      </div>
-      {error && (
-        <div className="notice error" role="alert" style={{ marginBottom: 14 }}>
-          {error}
-        </div>
-      )}
-      <button
-        className="btn full"
-        onClick={submit}
-        disabled={
-          !hydrated ||
-          accountReadFailed ||
-          asset.tradingHalted ||
-          !asset.priceUsd ||
-          !(value > 0)
-        }
-      >
-        {review ? (
-          <>
-            <Check size={15} />
-            Confirm paper {side}
-          </>
-        ) : (
-          <>
-            Review paper {side}
-            <ArrowUpRight size={15} />
-          </>
-        )}
-      </button>
-      {review && (
-        <button className="btn ghost full" onClick={() => setReview(false)}>
-          Edit order
-        </button>
-      )}
-      <p className="fineprint">
-        Simulated execution at the latest available reference price. No fees or
-        slippage are simulated, and no real tokens move. Paper units are for the
-        demo; actual xStocks may use scaled token units.
-      </p>
-      <PaperSwap
-        asset={asset}
-        assets={snapshot?.assets ?? []}
-        account={paper}
-        onSwap={swap}
-        disabled={!hydrated || accountReadFailed}
-      />
-    </>
+    </div>
   );
 }
+
 export function StockDetail({ symbol }: { symbol: string }) {
   useEffect(() => {
     if (!/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(symbol)) return;
@@ -238,14 +351,24 @@ export function StockDetail({ symbol }: { symbol: string }) {
     void researchClient.load(symbol, controller.signal).catch(() => undefined);
     return () => controller.abort();
   }, [symbol]);
-  const { snapshot, mode, setMode, watchlist, toggleWatch } = useKite();
+
+  const { snapshot, mode, setMode, watchlist, toggleWatch, paper } = useKite();
+  const [copiedMint, setCopiedMint] = useState(false);
+  const [research, setResearch] = useState<StockResearch | null>(null);
+  const handleResearchChange = useCallback(
+    (next: StockResearch | null) => setResearch(next),
+    [],
+  );
+
   useEffect(() => {
     if (new URLSearchParams(window.location.search).get("mode") === "actual")
       setMode("actual");
   }, [setMode]);
+
   const asset = snapshot?.assets.find(
     (a) => a.mint === symbol || a.symbol.toLowerCase() === symbol.toLowerCase(),
   );
+
   if (!asset)
     return (
       <>
@@ -278,45 +401,58 @@ export function StockDetail({ symbol }: { symbol: string }) {
     Number.isFinite(asset.liquidityUsd) &&
     asset.liquidityUsd < 1000;
 
-  const priceDivergencePct =
+  const signedSpreadPct =
     asset.priceUsd != null &&
     asset.underlyingPriceUsd != null &&
     asset.underlyingPriceUsd > 0
-      ? (Math.abs(asset.priceUsd - asset.underlyingPriceUsd) /
+      ? ((asset.priceUsd - asset.underlyingPriceUsd) /
           asset.underlyingPriceUsd) *
         100
       : null;
 
-  const isSignificantDivergence =
-    priceDivergencePct !== null && priceDivergencePct >= 10;
+  const absSpreadPct =
+    signedSpreadPct !== null ? Math.abs(signedSpreadPct) : null;
+  const isSignificantDivergence = absSpreadPct !== null && absSpreadPct >= 10;
+  const isModerateDivergence = absSpreadPct !== null && absSpreadPct >= 3;
+  const isPremium = signedSpreadPct !== null && signedSpreadPct > 0;
+  const issuerName = issuerLabel(asset.issuer, asset.coingeckoIssuerName);
+  const lastBar = research?.bars.at(-1);
+  const paperPos =
+    mode === "paper"
+      ? paper.positions.find((p) => p.mint === asset.mint)
+      : undefined;
+  const paperValueUsd =
+    paperPos && paperPos.quantity > 0 && asset.priceUsd != null
+      ? paperPos.quantity * asset.priceUsd
+      : null;
+  const paperUnrealizedUsd =
+    paperPos && paperValueUsd != null
+      ? (() => {
+          const raw = paperValueUsd - paperPos.costBasisUsd;
+          return Math.abs(raw) < 0.005 ? 0 : raw;
+        })()
+      : null;
 
-  const isPremium =
-    priceDivergencePct !== null && asset.priceUsd! > asset.underlyingPriceUsd!;
+  const copyMint = () => {
+    void navigator.clipboard?.writeText(asset.mint);
+    setCopiedMint(true);
+    setTimeout(() => setCopiedMint(false), 1500);
+  };
 
   return (
     <>
-      <Link href="/markets" className="back-link">
-        <ArrowLeft size={14} />
-        Back to markets
-      </Link>
-      <MarketStatus />
       <div className="detail-grid">
-        <div>
-          <div className="flex-between" style={{ marginBottom: 22 }}>
-            <div className="detail-title" style={{ margin: 0 }}>
-              <AssetAvatar asset={asset} large />
-              <div>
-                <h1>{asset.name}</h1>
-                <p>
-                  {asset.symbol} <span style={{ margin: "0 8px" }}>·</span>{" "}
-                  {asset.issuer === "xstocks"
-                    ? "xStocks"
-                    : asset.issuer === "prestocks"
-                      ? "PreStocks"
-                      : "Tokenized equity"}
-                </p>
-              </div>
-            </div>
+        <div className="detail-left-col">
+          <div className="detail-header-zone">
+          <div className="flex-between" style={{ gap: 12 }}>
+            <Link
+              href="/markets"
+              className="back-link"
+              style={{ marginBottom: 0 }}
+            >
+              <ArrowLeft size={14} />
+              Markets
+            </Link>
             <button
               className={`icon-btn ${watchlist.includes(asset.mint) ? "selected" : ""}`}
               aria-label={`${watchlist.includes(asset.mint) ? "Remove from" : "Add to"} watchlist`}
@@ -329,439 +465,391 @@ export function StockDetail({ symbol }: { symbol: string }) {
               />
             </button>
           </div>
-          <div className="quote-space">
-            <OrbitArt />
-            <div className="quote-space-content">
-              <div className="quote-live">
-                <span className="status-dot" />
-                {asset.priceUsd
-                  ? "Latest available market price"
-                  : "Price currently unavailable"}
-              </div>
-              <div className="detail-price">{money(asset.priceUsd)}</div>
-              <div className="detail-price-caption">
-                <Change value={asset.change24hPct} />
-                <span className="muted">past 24 hours</span>
-              </div>
-              {asset.underlyingPriceUsd != null && (
-                <div
-                  className="quote-reference"
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    flexWrap: "wrap",
-                    gap: "6px 8px",
-                    marginTop: 10,
-                  }}
+
+          <MarketStatus />
+
+          <div className="detail-title">
+            <AssetAvatar asset={asset} large />
+            <div>
+              <h1>{asset.name}</h1>
+              <div className="detail-meta-row">
+                <span className="badge">{asset.symbol}</span>
+                <span>{issuerName}</span>
+                <span>·</span>
+                <span>{kindLabel(asset.kind)}</span>
+                <button
+                  type="button"
+                  className="mint-chip"
+                  onClick={copyMint}
+                  title={`Copy mint address: ${asset.mint}`}
                 >
-                  <span>
-                    Underlying share:{" "}
-                    <strong>{money(asset.underlyingPriceUsd)}</strong>
-                  </span>
-                  {isSignificantDivergence && (
-                    <span
-                      style={{
-                        display: "inline-flex",
-                        alignItems: "center",
-                        gap: 3,
-                        padding: "1px 7px",
-                        borderRadius: 9999,
-                        background: isPremium
-                          ? "color-mix(in srgb, var(--warn) 12%, transparent)"
-                          : "color-mix(in srgb, var(--up) 12%, transparent)",
-                        border: `1px solid ${isPremium ? "color-mix(in srgb, var(--warn) 30%, transparent)" : "color-mix(in srgb, var(--up) 30%, transparent)"}`,
-                        color: isPremium ? "var(--warn)" : "var(--up)",
-                        fontSize: 10,
-                        fontWeight: 600,
-                      }}
-                    >
-                      {isPremium
-                        ? `+${priceDivergencePct!.toFixed(1)}% Premium`
-                        : `-${priceDivergencePct!.toFixed(1)}% Discount`}
-                    </span>
-                  )}
-                  {asset.isRealTimePyth ? (
-                    <span
-                      style={{
-                        display: "inline-flex",
-                        alignItems: "center",
-                        gap: 4,
-                        padding: "1px 7px",
-                        borderRadius: 9999,
-                        background: "color-mix(in srgb, var(--up) 12%, transparent)",
-                        border: "1px solid color-mix(in srgb, var(--up) 25%, transparent)",
-                        color: "var(--up)",
-                        fontSize: 10,
-                        fontWeight: 600,
-                        letterSpacing: "0.02em",
-                      }}
-                    >
-                      <span
-                        style={{
-                          width: 5,
-                          height: 5,
-                          borderRadius: "50%",
-                          background: "var(--up)",
-                        }}
-                      />
-                      Pyth Real-Time
-                    </span>
-                  ) : asset.underlyingPriceSource === "jupiter-stock-data" ? (
-                    <span className="muted" style={{ fontSize: 11 }}>
-                      (via xStocks)
-                    </span>
+                  {copiedMint ? (
+                    <>
+                      <Check size={11} className="up" /> Copied
+                    </>
                   ) : (
-                    <span className="muted" style={{ fontSize: 11 }}>
-                      (via Pyth)
-                    </span>
+                    <>
+                      {asset.mint.slice(0, 4)}…{asset.mint.slice(-4)}
+                      <Copy size={10} />
+                    </>
                   )}
-                  {asset.underlyingConfidenceUsd ? (
-                    <span className="muted" style={{ fontSize: 11 }}>
-                      ±$
-                      {asset.underlyingConfidenceUsd < 0.01
-                        ? asset.underlyingConfidenceUsd.toFixed(4)
-                        : asset.underlyingConfidenceUsd.toFixed(2)}
-                    </span>
-                  ) : null}
-                  {asset.underlyingPriceUpdatedAt ? (
-                    <span className="muted" style={{ fontSize: 11 }}>
-                      ·{" "}
-                      {new Date(
-                        asset.underlyingPriceUpdatedAt,
-                      ).toLocaleTimeString([], {
-                        hour: "2-digit",
-                        minute: "2-digit",
-                      })}
-                    </span>
-                  ) : null}
-                  <span className="muted" style={{ fontSize: 11 }}>
-                    · Token units and prices may differ.
+                </button>
+                <a
+                  href={`https://solscan.io/token/${asset.mint}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-link"
+                  style={{ fontSize: 11 }}
+                  aria-label="View token on Solscan"
+                >
+                  Solscan <ExternalLink size={11} />
+                </a>
+              </div>
+            </div>
+          </div>
+
+          <section className="stock-hero-card" aria-label="Live token quote and metrics">
+            <div className="stock-price-row">
+              <div className="stock-price-main">
+                <div className="detail-price">{money(asset.priceUsd)}</div>
+                <div className="detail-price-caption">
+                  <Change value={asset.change24hPct} />
+                  <span className="muted">24h</span>
+                  <span className="muted">·</span>
+                  <span className="muted">
+                    {asset.priceObservedAt
+                      ? `Observed ${new Date(asset.priceObservedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`
+                      : "Awaiting quote"}
                   </span>
+                </div>
+              </div>
+
+              {asset.underlyingPriceUsd != null && (
+                <div className="stock-underlying-box">
+                  <div className="stock-underlying-top">
+                    <span className="muted">
+                      Real share ({asset.underlyingSymbol}):
+                    </span>
+                    <strong>{money(asset.underlyingPriceUsd)}</strong>
+                  </div>
+                  <div className="stock-underlying-sub">
+                    <span>
+                      {asset.isRealTimePyth
+                        ? "Pyth Real-Time"
+                        : asset.underlyingPriceSource === "jupiter-stock-data"
+                          ? "via xStocks"
+                          : asset.underlyingPriceSource === "coingecko-rwa"
+                            ? "via CoinGecko"
+                            : "via Pyth"}
+                    </span>
+                    {asset.underlyingConfidenceUsd ? (
+                      <span>
+                        ±$
+                        {asset.underlyingConfidenceUsd < 0.01
+                          ? asset.underlyingConfidenceUsd.toFixed(4)
+                          : asset.underlyingConfidenceUsd.toFixed(2)}
+                      </span>
+                    ) : null}
+                    {asset.underlyingPriceUpdatedAt ? (
+                      <span>
+                        ·{" "}
+                        {new Date(
+                          asset.underlyingPriceUpdatedAt,
+                        ).toLocaleTimeString([], {
+                          hour: "2-digit",
+                          minute: "2-digit",
+                        })}
+                      </span>
+                    ) : null}
+                  </div>
                 </div>
               )}
             </div>
-            <p className="quote-note">
-              {asset.priceObservedAt
-                ? `Price observed ${new Date(asset.priceObservedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}. `
-                : "Awaiting a market quote. "}
-              Reference prices are indicative. Your executable quote may differ.
-            </p>
-          </div>
-          {/* Safeguard Warning Banners */}
-          {isSignificantDivergence && (
-            <div
-              className="notice warning"
-              role="alert"
-              style={{
-                margin: "16px 0 12px",
-                display: "flex",
-                alignItems: "flex-start",
-                gap: 12,
-                padding: "14px 18px",
-                borderRadius: 8,
-                border: "1px solid color-mix(in srgb, var(--warn) 40%, transparent)",
-                background: "color-mix(in srgb, var(--warn) 8%, var(--surface))",
-                color: "var(--warn)",
-              }}
-            >
-              <AlertTriangle
-                size={18}
-                style={{ color: "var(--warn)", flexShrink: 0, marginTop: 2 }}
-              />
-              <div style={{ flex: 1 }}>
-                <strong
-                  style={{
-                    color: "var(--warn)",
-                    display: "block",
-                    fontSize: 13,
-                    marginBottom: 4,
-                  }}
-                >
-                  Price Discrepancy Warning ({priceDivergencePct!.toFixed(1)}%{" "}
-                  {isPremium ? "Premium" : "Discount"})
-                </strong>
-                <p
-                  style={{
-                    margin: 0,
-                    fontSize: 12,
-                    lineHeight: 1.5,
-                    color: "var(--ink)",
-                    opacity: 0.9,
-                  }}
-                >
-                  This on-chain token is trading at {money(asset.priceUsd)},
-                  which diverges significantly from the underlying share price (
-                  {money(asset.underlyingPriceUsd)}). On-chain AMM pool prices
-                  on Solana may be distorted due to low liquidity or depegging.
-                </p>
-              </div>
-            </div>
-          )}
-          {isLowLiquidity && (
-            <div
-              className="notice error"
-              role="alert"
-              style={{
-                margin: isSignificantDivergence ? "8px 0 12px" : "16px 0 12px",
-                display: "flex",
-                alignItems: "flex-start",
-                gap: 12,
-                padding: "14px 18px",
-                borderRadius: 12,
-                border: "1px solid rgba(243, 165, 155, 0.4)",
-                background: "rgba(243, 165, 155, 0.08)",
-                color: "var(--down)",
-              }}
-            >
-              <AlertOctagon
-                size={18}
-                style={{ color: "var(--down)", flexShrink: 0, marginTop: 2 }}
-              />
-              <div style={{ flex: 1 }}>
-                <strong
-                  style={{ display: "block", fontSize: 13, marginBottom: 4 }}
-                >
-                  Low Pool Liquidity Warning ({compactMoney(asset.liquidityUsd)}{" "}
-                  TVL)
-                </strong>
-                <p
-                  style={{
-                    margin: 0,
-                    fontSize: 12,
-                    lineHeight: 1.5,
-                    color: "var(--ink)",
-                    opacity: 0.9,
-                  }}
-                >
-                  The on-chain AMM pool on Solana has very little depth. Swaps
-                  or market orders will experience severe slippage and price
-                  impact.
-                </p>
-              </div>
-            </div>
-          )}
-          <dl className="stats-grid">
-            {asset.underlyingPriceUsd != null && (
+
+            <dl className="stock-kpi-strip">
               <div>
-                <dt style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                  <span>Underlying price</span>
-                  {asset.isRealTimePyth ? (
+                <dt>Share Spread</dt>
+                <dd>
+                  {signedSpreadPct !== null ? (
                     <span
-                      style={{
-                        display: "inline-flex",
-                        alignItems: "center",
-                        gap: 3,
-                        padding: "1px 5px",
-                        borderRadius: 4,
-                        background: "color-mix(in srgb, var(--up) 12%, transparent)",
-                        border: "1px solid color-mix(in srgb, var(--up) 25%, transparent)",
-                        color: "var(--up)",
-                        fontSize: 9,
-                        fontWeight: 600,
-                      }}
+                      className="spread-pill"
+                      data-tone={
+                        isModerateDivergence
+                          ? "warn"
+                          : absSpreadPct !== null && absSpreadPct < 1.5
+                            ? "tight"
+                            : "neutral"
+                      }
                     >
-                      <span
-                        style={{
-                          width: 4,
-                          height: 4,
-                          borderRadius: "50%",
-                          background: "var(--up)",
-                        }}
-                      />
-                      Pyth
+                      {formatSignedPct(signedSpreadPct)}{" "}
+                      {isPremium ? "prem" : "disc"}
                     </span>
                   ) : (
-                    <span style={{ fontSize: 10, color: "var(--muted)" }}>
-                      (Pyth)
+                    "Unavailable"
+                  )}
+                </dd>
+              </div>
+              <div>
+                <dt>24h Volume</dt>
+                <dd>{compactMoney(asset.volume24hUsd)}</dd>
+              </div>
+              <div>
+                <dt>
+                  <span>Solana TVL</span>
+                  {isLowLiquidity && (
+                    <span className="spread-pill" data-tone="warn">
+                      Low
                     </span>
                   )}
                 </dt>
-                <dd>
-                  {money(asset.underlyingPriceUsd)}
-                  {asset.underlyingConfidenceUsd ? (
-                    <span
-                      style={{
-                        fontSize: 10,
-                        color: "var(--muted)",
-                        fontWeight: 400,
-                        marginLeft: 4,
-                      }}
-                    >
-                      ±$
-                      {asset.underlyingConfidenceUsd < 0.01
-                        ? asset.underlyingConfidenceUsd.toFixed(4)
-                        : asset.underlyingConfidenceUsd.toFixed(2)}
-                    </span>
-                  ) : null}
+                <dd style={isLowLiquidity ? { color: "var(--down)" } : undefined}>
+                  {compactMoney(asset.liquidityUsd)}
                 </dd>
               </div>
-            )}
-            <div>
-              <dt>24h trading volume</dt>
-              <dd>{compactMoney(asset.volume24hUsd)}</dd>
-            </div>
-            <div>
-              <dt style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                <span>Market liquidity</span>
-                {isLowLiquidity && (
-                  <span
-                    style={{
-                      fontSize: 9,
-                      fontWeight: 600,
-                      padding: "1px 5px",
-                      borderRadius: 4,
-                      background: "rgba(239, 68, 68, 0.12)",
-                      border: "1px solid rgba(239, 68, 68, 0.25)",
-                      color: "var(--down)",
-                    }}
-                  >
-                    Low
-                  </span>
-                )}
-              </dt>
-              <dd style={isLowLiquidity ? { color: "var(--down)" } : undefined}>
-                {compactMoney(asset.liquidityUsd)}
-              </dd>
-            </div>
-            <div>
-              <dt>Asset type</dt>
-              <dd>
-                {asset.kind === "pre-ipo"
-                  ? "Pre-IPO"
-                  : asset.kind === "etf"
-                    ? "ETF"
-                    : asset.kind === "equity"
-                      ? "Equity"
-                      : asset.kind === "commodity"
-                        ? "Commodity RWA"
-                        : asset.kind === "treasury"
-                          ? "Treasury RWA"
-                          : "Tokenized RWA"}
-              </dd>
-            </div>
-          </dl>
-          <StockResearchPanel key={asset.mint} asset={asset} />
-          <RwaInsightsPanel key={`rwa-${asset.mint}`} asset={asset} />
-          <div className="panel panel-pad">
-            <h3>Know what you own</h3>
-            <p
-              className="muted"
-              style={{ fontSize: 12, lineHeight: 1.9, marginTop: 12 }}
-            >
-              {asset.issuer === "prestocks"
-                ? "PreStocks provide tokenized exposure to private companies. They are distinct from directly owning company shares; review the issuer’s structure, eligibility and disclosures before trading."
-                : "This is a tokenized asset on Solana. Rights, availability, trading restrictions and redemption terms are defined by the issuer. A token is distinct from direct ownership of the underlying share."}
-            </p>
-            <div className="divider" />
-            <p className="address" style={{ marginTop: 9 }}>
-              {asset.mint}
-            </p>
+              <div>
+                <dt>Token Market Cap</dt>
+                <dd>{compactMoney(asset.marketCapUsd)}</dd>
+              </div>
+            </dl>
+          </section>
+
+          {(asset.tradingHalted || isSignificantDivergence || isLowLiquidity) && (
             <div
-              className="flex-start"
-              style={{ marginTop: 16, flexWrap: "wrap" }}
+              className={`notice ${asset.tradingHalted || isLowLiquidity ? "error" : "warning"}`}
+              role="alert"
+              style={{ marginBottom: 0 }}
             >
-              <a
-                href={`https://solscan.io/token/${asset.mint}`}
-                target="_blank"
-                rel="noreferrer"
-                className="text-link"
-              >
-                View on Solscan <ExternalLink size={12} />
-              </a>
-              <a
-                href={
-                  asset.sourceUrl ||
-                  (asset.issuer === "prestocks"
-                    ? "https://prestocks.com"
-                    : "https://xstocks.com")
-                }
-                target="_blank"
-                rel="noreferrer"
-                className="text-link"
-              >
-                Issuer details <ExternalLink size={12} />
-              </a>
+              {asset.tradingHalted || isLowLiquidity ? (
+                <AlertOctagon size={16} style={{ flexShrink: 0 }} />
+              ) : (
+                <AlertTriangle size={16} style={{ flexShrink: 0 }} />
+              )}
+              <div style={{ fontSize: 12, lineHeight: 1.5 }}>
+                {asset.tradingHalted && (
+                  <div>
+                    <strong>Trading halted:</strong>{" "}
+                    {asset.tradingNotice ??
+                      "The issuer has paused trading for this token."}
+                  </div>
+                )}
+                {isSignificantDivergence && signedSpreadPct !== null && (
+                  <div>
+                    <strong>
+                      Price discrepancy ({Math.abs(signedSpreadPct).toFixed(1)}%{" "}
+                      {isPremium ? "premium" : "discount"}):
+                    </strong>{" "}
+                    Token trades at {money(asset.priceUsd)} vs{" "}
+                    {money(asset.underlyingPriceUsd)} underlying share.
+                  </div>
+                )}
+                {isLowLiquidity && (
+                  <div>
+                    <strong>
+                      Thin pool liquidity ({compactMoney(asset.liquidityUsd)} TVL):
+                    </strong>{" "}
+                    Market swaps may incur heavy slippage.
+                  </div>
+                )}
+              </div>
             </div>
+          )}
+          </div>
+
+          <div className="detail-body-zone">
+            <StockResearchPanel
+              key={asset.mint}
+              asset={asset}
+              compactOverview
+              onResearchChange={handleResearchChange}
+            />
           </div>
         </div>
-        <aside>
-          <div className="panel trade-panel">
-            <h2>Make your move.</h2>
-            <p className="muted" style={{ fontSize: 11 }}>
-              Invest in {asset.symbol} on your terms.
-            </p>
-            {(isSignificantDivergence || isLowLiquidity) &&
-              !asset.tradingHalted && (
-                <div
-                  className="notice warning"
-                  style={{
-                    margin: "12px 0",
-                    padding: "10px 14px",
-                    fontSize: 11,
-                    lineHeight: 1.4,
-                    display: "flex",
-                    gap: 8,
-                    alignItems: "center",
-                    borderRadius: 8,
-                    border: "1px solid color-mix(in srgb, var(--warn) 35%, transparent)",
-                    background: "color-mix(in srgb, var(--warn) 8%, var(--surface))",
-                    color: "var(--warn)",
-                  }}
-                >
-                  <AlertTriangle size={14} style={{ flexShrink: 0 }} />
-                  <span>
-                    {isSignificantDivergence
-                      ? `Caution: Token trades at a ${priceDivergencePct!.toFixed(1)}% ${isPremium ? "premium" : "discount"} over the real share.`
-                      : "Caution: Pool has low liquidity; large orders may slip."}
-                  </span>
-                </div>
-              )}
-            {mode === "paper" ? (
-              <PaperTrade asset={asset} />
-            ) : asset.tradingHalted ? (
-              <div className="notice error">
-                {asset.tradingNotice ??
-                  "The issuer has paused trading for this asset."}
+
+        <div className="detail-right-col">
+          <aside className="detail-buy-rail">
+            <div className="panel trade-panel">
+              <div className="trade-panel-head">
+                <h2>Trade {asset.symbol}</h2>
+                <span className={mode === "paper" ? "badge" : "badge lime"}>
+                  {mode === "paper" ? "Paper" : "Mainnet"}
+                </span>
               </div>
-            ) : (
-              <ActualTradePanel asset={asset} />
-            )}
-            <div className="divider" />
-            <Link
-              href={`/sip?stock=${asset.mint}&mode=${mode}`}
-              className="text-link"
-            >
-              {mode === "paper"
-                ? "Create a recurring paper plan"
-                : "Set up recurring investment"}
-              <ArrowUpRight size={13} />
-            </Link>
-            <div
-              className="data-source"
-              style={{
-                padding: "20px 0 0",
-                marginTop: 20,
-                borderTop: "1px solid var(--line)",
-              }}
-            >
-              <ShieldCheck size={15} />
-              <p>
-                {mode === "paper"
-                  ? "Paper mode uses virtual funds."
-                  : "Mainnet swaps go straight to your wallet."}
-                <br />
-                No Kite vault.
-              </p>
+              {mode === "paper" ? (
+                <PaperTrade key={asset.mint} asset={asset} />
+              ) : asset.tradingHalted ? (
+                <div className="notice error">
+                  {asset.tradingNotice ??
+                    "The issuer has paused trading for this asset."}
+                </div>
+              ) : (
+                <ActualTradePanel key={asset.mint} asset={asset} />
+              )}
+              <div className="trade-panel-foot">
+                <Link
+                  href={`/sip?stock=${asset.mint}&mode=${mode}`}
+                  className="text-link"
+                >
+                  {mode === "paper"
+                    ? "Create recurring paper plan"
+                    : "Set up recurring investment"}
+                  <ArrowUpRight size={13} />
+                </Link>
+              </div>
             </div>
+          </aside>
+
+          <div className="detail-rail-info">
+            {research ? (
+              <section
+                className="rail-card"
+                aria-label="Session ranges and company facts"
+              >
+                <div className="rail-card-head">
+                  <h3>Ranges &amp; Profile</h3>
+                  {research.profile?.exchange && (
+                    <span className="rail-card-meta">
+                      {research.profile.exchange}
+                    </span>
+                  )}
+                </div>
+                <div className="rail-ranges-stack">
+                  <ResearchRange
+                    label="Latest session range"
+                    low={lastBar?.low ?? null}
+                    high={lastBar?.high ?? null}
+                    current={lastBar?.close ?? null}
+                    currency={research.profile?.currency ?? null}
+                  />
+                  <ResearchRange
+                    label="52 week range"
+                    low={research.technicals?.low52w ?? null}
+                    high={research.technicals?.high52w ?? null}
+                    current={lastBar?.close ?? null}
+                    currency={research.profile?.currency ?? null}
+                  />
+                </div>
+                {(research.profile?.sector || research.profile?.industry) && (
+                  <dl className="rail-kv-list">
+                    {research.profile?.sector && (
+                      <div className="rail-kv-row">
+                        <dt>Sector</dt>
+                        <dd>{research.profile.sector}</dd>
+                      </div>
+                    )}
+                    {research.profile?.industry && (
+                      <div className="rail-kv-row">
+                        <dt>Industry</dt>
+                        <dd>{research.profile.industry}</dd>
+                      </div>
+                    )}
+                  </dl>
+                )}
+                {research.news.length > 0 && (
+                  <div className="rail-news-list" aria-label="Latest headlines">
+                    {research.news.slice(0, 2).map((item) => (
+                      <a
+                        key={item.url}
+                        href={item.url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="rail-news-item"
+                      >
+                        <span>
+                          {item.title}
+                          <small>{item.publisher || "Company news"}</small>
+                        </span>
+                        <ExternalLink
+                          size={12}
+                          style={{ flexShrink: 0, marginTop: 2 }}
+                        />
+                      </a>
+                    ))}
+                  </div>
+                )}
+              </section>
+            ) : (
+              <section className="rail-card" aria-label="Ranges and profile">
+                <div className="rail-card-head">
+                  <h3>Ranges &amp; Profile</h3>
+                  <span className="rail-card-meta">Loading…</span>
+                </div>
+              </section>
+            )}
+
+            <section className="rail-card" aria-label="Position and token custody">
+              <div className="rail-card-head">
+                <h3>
+                  {paperPos && paperPos.quantity > 0
+                    ? "Position & Custody"
+                    : "Token & Custody"}
+                </h3>
+                <span className="rail-card-meta">
+                  {issuerName} · {kindLabel(asset.kind)}
+                </span>
+              </div>
+              {paperPos && paperPos.quantity > 0 && (
+                <dl className="rail-kv-list">
+                  <div className="rail-kv-row">
+                    <dt>Paper shares</dt>
+                    <dd>
+                      {paperPos.quantity.toFixed(4)} {asset.symbol}
+                    </dd>
+                  </div>
+                  <div className="rail-kv-row">
+                    <dt>Market value</dt>
+                    <dd>{money(paperValueUsd)}</dd>
+                  </div>
+                  {paperUnrealizedUsd !== null && (
+                    <div className="rail-kv-row">
+                      <dt>Unrealized P&amp;L</dt>
+                      <dd className={paperUnrealizedUsd >= 0 ? "up" : "down"}>
+                        {paperUnrealizedUsd >= 0 ? "+" : "-"}
+                        {money(Math.abs(paperUnrealizedUsd))}
+                      </dd>
+                    </div>
+                  )}
+                </dl>
+              )}
+              <div className="rail-links-row">
+                <a
+                  href={`https://solscan.io/token/${asset.mint}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-link"
+                >
+                  Solscan <ExternalLink size={11} />
+                </a>
+                <a
+                  href={
+                    asset.sourceUrl ||
+                    (asset.issuer === "prestocks"
+                      ? "https://prestocks.com"
+                      : "https://xstocks.com")
+                  }
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-link"
+                >
+                  Issuer disclosures <ExternalLink size={11} />
+                </a>
+              </div>
+              <p className="rail-note">
+                {asset.issuer === "prestocks"
+                  ? "PreStocks tokenized private equity exposure · distinct from direct company shares."
+                  : `Tokenized ${issuerName} asset on Solana · distinct from direct underlying ownership.`}
+              </p>
+            </section>
           </div>
-        </aside>
+        </div>
       </div>
     </>
   );
 }
+
 export function BasketDetail({ id }: { id: string }) {
   const router = useRouter();
   const basket = useBaskets(id).find((b) => b.id === id);
+  const coverage = useRouteCoverage();
   const {
     paper,
     mode,
@@ -775,6 +863,32 @@ export function BasketDetail({ id }: { id: string }) {
   const [error, setError] = useState<string | null>(null);
   const [copiedShare, setCopiedShare] = useState(false);
   const [rebalancing, setRebalancing] = useState(false);
+  const [buyPreviewUsd, setBuyPreviewUsd] = useState<number | null>(null);
+
+  const baselinePerf = useMemo(
+    () => (basket ? calculateBasket24hGrowth(basket, 1000) : null),
+    [basket],
+  );
+  const [perfState, setPerfState] = useState<{
+    performance: BasketPerformance | null;
+    timeframe: BasketTimeframe;
+    amountUsd: number;
+  }>({
+    performance: baselinePerf,
+    timeframe: "30d",
+    amountUsd: 1000,
+  });
+
+  const handlePerfChange = useCallback(
+    (
+      performance: BasketPerformance,
+      timeframe: BasketTimeframe,
+      amountUsd: number,
+    ) => {
+      setPerfState({ performance, timeframe, amountUsd });
+    },
+    [],
+  );
 
   if (!basket)
     return (
@@ -798,10 +912,84 @@ export function BasketDetail({ id }: { id: string }) {
     ? formatSocialUrl(creatorSocial)
     : undefined;
 
+  const activePerf =
+    perfState.performance?.basketId === basket.id
+      ? perfState.performance
+      : baselinePerf;
+  const tfShort = TIMEFRAME_SHORT[perfState.timeframe] ?? "1M";
+
+  const activeSplitUsd =
+    mode === "actual" && buyPreviewUsd !== null && buyPreviewUsd > 0
+      ? buyPreviewUsd
+      : mode === "paper" && Number(amount) > 0
+        ? Number(amount)
+        : perfState.amountUsd;
+  const splitSourceLabel =
+    (mode === "actual" && buyPreviewUsd !== null && buyPreviewUsd > 0) ||
+    (mode === "paper" && Number(amount) > 0)
+      ? "order preview"
+      : "simulator";
+
+  const totalCount =
+    basket.assets.length + basket.source.missingSymbols.length;
+  const pricedAssets = basket.assets.filter(
+    (asset) => asset.priceUsd != null && asset.priceUsd > 0,
+  );
+  const haltedCount = basket.assets.filter((asset) => asset.tradingHalted).length;
   const totalVolume24h = basket.assets.reduce(
     (sum, a) => sum + (a.volume24hUsd ?? 0),
     0,
   );
+
+  const liquidAssets = basket.assets.filter(
+    (a) => a.liquidityUsd !== null && Number.isFinite(a.liquidityUsd),
+  );
+  const weakestLiquidity =
+    liquidAssets.length > 0
+      ? liquidAssets.reduce((min, cur) =>
+          (cur.liquidityUsd ?? Infinity) < (min.liquidityUsd ?? Infinity)
+            ? cur
+            : min,
+        )
+      : null;
+  const isThinLiquidity =
+    weakestLiquidity?.liquidityUsd != null &&
+    weakestLiquidity.liquidityUsd < 1000;
+
+  let spreadWeightedSum = 0;
+  let spreadWeightTotal = 0;
+  let spreadCount = 0;
+  for (const item of basket.source.assets) {
+    const a = item.asset;
+    if (
+      a.priceUsd != null &&
+      a.priceUsd > 0 &&
+      a.underlyingPriceUsd != null &&
+      a.underlyingPriceUsd > 0
+    ) {
+      const pct =
+        ((a.priceUsd - a.underlyingPriceUsd) / a.underlyingPriceUsd) * 100;
+      spreadWeightedSum += pct * item.weight;
+      spreadWeightTotal += item.weight;
+      spreadCount++;
+    }
+  }
+  const weightedSpreadPct =
+    spreadWeightTotal > 0 ? spreadWeightedSum / spreadWeightTotal : null;
+
+  const coverageEntry = coverage.find((c) => c.basketId === basket.id);
+  const usdcCoverage = coverageEntry?.funding.find(
+    (f) => f.symbol === "USDC",
+  );
+
+  const kindCounts = new Map<string, number>();
+  for (const asset of basket.assets) {
+    const label = kindLabel(asset.kind);
+    kindCounts.set(label, (kindCounts.get(label) ?? 0) + 1);
+  }
+  const kindSummary = [...kindCounts.entries()]
+    .map(([label, count]) => `${count} ${label}`)
+    .join(" · ");
 
   const userHoldingsInBasket = basket.assets.map((a) => {
     const pos = paper.positions.find((p) => p.mint === a.mint);
@@ -840,7 +1028,7 @@ export function BasketDetail({ id }: { id: string }) {
     }
   }
 
-  const submit = () => {
+  const submitPaper = () => {
     setError(null);
     try {
       if (!review) {
@@ -887,195 +1075,220 @@ export function BasketDetail({ id }: { id: string }) {
 
   return (
     <>
-      <Link href="/baskets" className="back-link">
-        <ArrowLeft size={14} />
-        All thematic baskets
-      </Link>
-      <MarketStatus />
       <div className="detail-grid">
-        <div className="stack">
+        <div className="detail-left-col">
+          <div className="detail-header-zone">
+          <div className="flex-between" style={{ gap: 12, flexWrap: "wrap" }}>
+            <Link
+              href="/baskets"
+              className="back-link"
+              style={{ marginBottom: 0 }}
+            >
+              <ArrowLeft size={14} />
+              All baskets
+            </Link>
+            <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+              <Link
+                href={`/basket/builder?fork=${encodeURIComponent(basket.id)}`}
+                className="btn secondary small"
+                title="Fork this basket to customize allocations and components in Basket Builder"
+              >
+                <GitFork size={13} /> Fork &amp; Customize
+              </Link>
+              {isCustom && customConfig && (
+                <>
+                  <button
+                    type="button"
+                    className="btn secondary small"
+                    onClick={handleShare}
+                    title="Copy basket share link"
+                  >
+                    {copiedShare ? (
+                      <Check size={13} className="up" />
+                    ) : (
+                      <Share2 size={13} />
+                    )}
+                    {copiedShare ? "Copied" : "Share"}
+                  </button>
+                  <button
+                    type="button"
+                    className="icon-btn"
+                    onClick={handleDelete}
+                    title="Delete this custom basket"
+                  >
+                    <Trash2 size={14} />
+                  </button>
+                </>
+              )}
+            </div>
+          </div>
+
+          <MarketStatus />
+
           <div>
             <div
               style={{
                 display: "flex",
                 alignItems: "center",
-                justifyContent: "space-between",
-                gap: 12,
-                marginBottom: 12,
+                gap: 8,
+                flexWrap: "wrap",
+                marginBottom: 8,
               }}
             >
-              <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                {isCustom && (
-                  <span
-                    style={{
-                      fontSize: 10,
-                      fontWeight: 600,
-                      padding: "2px 8px",
-                      borderRadius: 6,
-                      background: "var(--raised)",
-                      color: "var(--ink)",
-                      border: "1px solid var(--line-strong, var(--line))",
-                    }}
-                  >
-                    User Created
-                  </span>
-                )}
-              </div>
-
-              <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-                <Link
-                  href={`/basket/builder?fork=${encodeURIComponent(basket.id)}`}
-                  className="btn secondary small"
-                  title="Fork this basket to customize allocations and components in Basket Builder"
-                >
-                  <GitFork size={13} /> Fork &amp; Customize
-                </Link>
-                {isCustom && customConfig && (
-                  <>
-                    <button
-                      type="button"
-                      className="btn secondary small"
-                      onClick={handleShare}
-                      title="Copy basket share link"
+              <span className="badge">{basket.source.ticker || "BASKET"}</span>
+              {basket.source.category && (
+                <span className="badge" style={{ textTransform: "capitalize" }}>
+                  {basket.source.category}
+                </span>
+              )}
+              {isCustom && <span className="badge lime">User Created</span>}
+              {creatorName && (
+                <span style={{ fontSize: 12, color: "var(--muted)" }}>
+                  by{" "}
+                  {formattedSocial ? (
+                    <a
+                      href={formattedSocial}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-link"
+                      style={{ fontSize: 12, fontWeight: 600 }}
                     >
-                      {copiedShare ? (
-                        <Check size={13} className="up" />
-                      ) : (
-                        <Share2 size={13} />
-                      )}
-                      {copiedShare ? "Copied" : "Share"}
-                    </button>
-                    <button
-                      type="button"
-                      className="icon-btn"
-                      onClick={handleDelete}
-                      title="Delete this custom basket"
-                    >
-                      <Trash2 size={14} />
-                    </button>
-                  </>
-                )}
-              </div>
+                      {creatorName}
+                      <ExternalLink size={11} />
+                    </a>
+                  ) : (
+                    <strong style={{ color: "var(--ink)" }}>
+                      {creatorName}
+                    </strong>
+                  )}
+                </span>
+              )}
             </div>
-
-            <h1>{basket.name}</h1>
-            {creatorName && (
-              <div
-                style={{
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: 6,
-                  marginTop: 6,
-                  fontSize: 13,
-                  color: "var(--muted)",
-                }}
-              >
-                <span>Created by</span>
-                {formattedSocial ? (
-                  <a
-                    href={formattedSocial}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    style={{
-                      color: "var(--accent)",
-                      fontWeight: 600,
-                      textDecoration: "underline",
-                      display: "inline-flex",
-                      alignItems: "center",
-                      gap: 4,
-                    }}
-                    title={`Visit ${creatorName}'s profile (${formattedSocial})`}
-                  >
-                    {creatorName}
-                    <ExternalLink size={12} />
-                  </a>
-                ) : (
-                  <span style={{ fontWeight: 600, color: "var(--ink)" }}>
-                    {creatorName}
-                  </span>
-                )}
-              </div>
-            )}
+            <h1 style={{ fontSize: 32, lineHeight: 1.15 }}>{basket.name}</h1>
             <p
               className="muted"
-              style={{ marginTop: 15, maxWidth: 530, lineHeight: 1.8 }}
+              style={{ marginTop: 8, maxWidth: 640, lineHeight: 1.6 }}
             >
               {basket.description}
             </p>
           </div>
 
-          <BasketPerformancePanel basket={basket} />
-
-          <div className="discovery-hero" style={{ minHeight: 210 }}>
-            <div className="hero-copy">
-              <h2>
-                {basket.assets.length} assets.
-                <br />A shared direction.
-              </h2>
-              <p>
-                {isCustom
-                  ? "Your allocation. Individual ownership."
-                  : "Equal allocations. Individual ownership."}
-              </p>
+          {/* Decisive Basket KPI Strip */}
+          <div className="basket-kpi-grid" aria-label="Basket key metrics">
+            <div className="basket-kpi-card">
+              <div className="basket-kpi-label">
+                <span>{tfShort} Return</span>
+                {activePerf?.topGainer?.changePct != null && (
+                  <span className="up" style={{ fontWeight: 600 }}>
+                    Top {activePerf.topGainer.symbol}
+                  </span>
+                )}
+              </div>
+              <div
+                className={`basket-kpi-value ${
+                  activePerf?.changePct == null
+                    ? ""
+                    : activePerf.changePct >= 0
+                      ? "up"
+                      : "down"
+                }`}
+              >
+                {activePerf?.changePct != null
+                  ? formatSignedPct(activePerf.changePct)
+                  : "—"}
+              </div>
+              <div className="basket-kpi-sub">
+                {activePerf?.gainLossUsd != null
+                  ? (() => {
+                      const cleanPnl =
+                        Math.abs(activePerf.gainLossUsd) < 0.005
+                          ? 0
+                          : activePerf.gainLossUsd;
+                      return `${cleanPnl >= 0 ? "+" : "-"}${money(Math.abs(cleanPnl))} on ${money(activePerf.baseAmountUsd, 0)}`;
+                    })()
+                  : "Pending history"}
+              </div>
             </div>
-            <OrbitArt />
+
+            <div className="basket-kpi-card">
+              <div className="basket-kpi-label">
+                <span>Liquidity &amp; Vol</span>
+                {isThinLiquidity && (
+                  <span className="spread-pill" data-tone="warn">
+                    Thin pool
+                  </span>
+                )}
+              </div>
+              <div className="basket-kpi-value">
+                {totalVolume24h > 0
+                  ? compactMoney(totalVolume24h)
+                  : "Unavailable"}
+              </div>
+              <div className="basket-kpi-sub">
+                {weakestLiquidity?.liquidityUsd != null
+                  ? `Min TVL ${compactMoney(weakestLiquidity.liquidityUsd)} (${weakestLiquidity.symbol})`
+                  : "24h member volume"}
+              </div>
+            </div>
+
+            <div className="basket-kpi-card">
+              <div className="basket-kpi-label">
+                <span>Share Alignment</span>
+              </div>
+              <div
+                className="basket-kpi-value"
+                style={
+                  weightedSpreadPct !== null && Math.abs(weightedSpreadPct) >= 3
+                    ? { color: "var(--warn)" }
+                    : undefined
+                }
+              >
+                {weightedSpreadPct !== null
+                  ? formatSignedPct(weightedSpreadPct)
+                  : "Unavailable"}
+              </div>
+              <div className="basket-kpi-sub">
+                {weightedSpreadPct !== null
+                  ? `${Math.abs(weightedSpreadPct) < 1.5 ? "Near parity" : "Avg spread"} (${spreadCount}/${basket.assets.length})`
+                  : "No underlying share ref"}
+              </div>
+            </div>
+
+            <div className="basket-kpi-card">
+              <div className="basket-kpi-label">
+                <span>Tradable Status</span>
+              </div>
+              <div
+                className="basket-kpi-value"
+                style={
+                  haltedCount > 0 || pricedAssets.length < totalCount
+                    ? { color: "var(--warn)" }
+                    : { color: "var(--up)" }
+                }
+              >
+                {pricedAssets.length} / {totalCount || "—"}
+              </div>
+              <div className="basket-kpi-sub">
+                {haltedCount > 0
+                  ? `${haltedCount} halted`
+                  : usdcCoverage?.checkedAt != null
+                    ? `USDC ${usdcCoverage.routable}/${usdcCoverage.total} routes${usdcCoverage.stale ? " · stale" : ""}`
+                    : "Direct wallet tokens"}
+              </div>
+            </div>
           </div>
+        </div>
 
-          <section
-            className="panel panel-pad"
-            aria-labelledby="basket-execution-heading"
-          >
-            <div className="section-head">
-              <h3 id="basket-execution-heading">
-                How this basket is purchased
-              </h3>
-              <span className="badge">Checked at review</span>
-            </div>
-            <p className="fineprint">
-              The live quote checks all constituents, account limits and
-              transaction size. A route that fits uses one atomic transaction
-              with no Jito tip. A larger route can use an ordered Jito bundle;
-              your review shows its transaction count, tip and minimum outputs
-              before you sign.
-            </p>
-            <dl className="stats-grid" style={{ margin: "20px 0" }}>
-              <div>
-                <dt>Available prices</dt>
-                <dd>
-                  {
-                    basket.assets.filter(
-                      (asset) => asset.priceUsd != null && asset.priceUsd > 0,
-                    ).length
-                  }{" "}
-                  /{" "}
-                  {basket.assets.length + basket.source.missingSymbols.length ||
-                    "—"}
-                </dd>
-              </div>
-              <div>
-                <dt>Execution route</dt>
-                <dd>Quote required</dd>
-              </div>
-              <div>
-                <dt>Observed 24h member volume (subtotal)</dt>
-                <dd>
-                  {totalVolume24h > 0
-                    ? compactMoney(totalVolume24h)
-                    : "Unavailable"}
-                </dd>
-              </div>
-              <div>
-                <dt>Ownership</dt>
-                <dd>Individual wallet tokens</dd>
-              </div>
-            </dl>
-            <p className="fineprint">
-              Jito bundle acceptance is pending until confirmed receipts are
-              verified. Skipped-block rebroadcast can cause individual
-              transactions to execute separately. Basket size alone does not
-              guarantee either route.
-            </p>
-          </section>
+        <div className="detail-body-zone">
+          <BasketPerformancePanel
+            key={basket.id}
+            basket={basket}
+            embedded
+            hideAttribution
+            hideMovers
+            hideFooter
+            onPerformanceChange={handlePerfChange}
+          />
 
           {/* Drift Analysis and 1-Click Rebalance for Custom Baskets */}
           {isCustom &&
@@ -1083,7 +1296,7 @@ export function BasketDetail({ id }: { id: string }) {
             totalHeldMicros > BigInt(0) &&
             driftAnalysis && (
               <section className="panel panel-pad">
-                <div className="section-head">
+                <div className="section-head" style={{ marginBottom: 12 }}>
                   <div
                     style={{ display: "flex", alignItems: "center", gap: 8 }}
                   >
@@ -1111,18 +1324,17 @@ export function BasketDetail({ id }: { id: string }) {
                   )}
                 </div>
 
-                <p className="fineprint" style={{ margin: "8px 0 14px" }}>
-                  Total basket position value:{" "}
-                  {money(Number(totalHeldMicros) / 1_000_000)}. Rebalancing
-                  threshold:{" "}
+                <p className="fineprint" style={{ margin: "0 0 12px" }}>
+                  Held value: {money(Number(totalHeldMicros) / 1_000_000)} ·
+                  Rebalance threshold:{" "}
                   {(
                     customConfig.rebalanceRules.driftThresholdBps / 100
                   ).toFixed(1)}
-                  %.
+                  %
                 </p>
 
                 <div
-                  style={{ display: "flex", flexDirection: "column", gap: 10 }}
+                  style={{ display: "flex", flexDirection: "column", gap: 8 }}
                 >
                   {driftAnalysis.plan.legs.map((leg) => {
                     const asset = basket.assets.find(
@@ -1135,8 +1347,8 @@ export function BasketDetail({ id }: { id: string }) {
                         className="flex-between"
                         style={{
                           padding: "8px 12px",
-                          background: "rgba(255, 255, 255, 0.02)",
-                          borderRadius: 6,
+                          background: "var(--raised)",
+                          borderRadius: 8,
                           border: "1px solid var(--line)",
                         }}
                       >
@@ -1154,8 +1366,8 @@ export function BasketDetail({ id }: { id: string }) {
                         </div>
                         <div style={{ textAlign: "right" }}>
                           <span style={{ fontSize: 12 }}>
-                            Current: {(leg.currentWeightBps / 100).toFixed(1)}%
-                            · Target: {(leg.targetWeightBps / 100).toFixed(1)}%
+                            Current {(leg.currentWeightBps / 100).toFixed(1)}% ·
+                            Target {(leg.targetWeightBps / 100).toFixed(1)}%
                           </span>
                           <span
                             style={{
@@ -1186,177 +1398,501 @@ export function BasketDetail({ id }: { id: string }) {
               </section>
             )}
 
-          <section className="panel panel-pad">
-            <div className="section-head">
-              <h3>Inside the basket</h3>
+          {/* Unified Holdings & Live Health Table */}
+          <section className="holdings-panel" aria-label="Basket holdings and health">
+            <div className="holdings-panel-head">
+              <h3>Holdings &amp; Live Health</h3>
               <span className="badge">
-                {isCustom ? "Custom Weights" : "Equal weight"}
+                Split on {money(activeSplitUsd, 0)} ({splitSourceLabel})
               </span>
             </div>
-            {basket.assets.length ? (
-              <ul className="composition">
-                {basket.assets.map((asset) => (
-                  <li key={asset.mint}>
-                    <AssetName asset={asset} />
-                    <div
-                      style={{ display: "flex", alignItems: "center", gap: 16 }}
-                    >
-                      <div style={{ textAlign: "right", minWidth: 90 }}>
-                        <span
-                          style={{
-                            fontSize: 11,
-                            color: "var(--muted)",
-                            display: "block",
-                          }}
-                        >
-                          {asset.liquidityUsd
-                            ? `${compactMoney(asset.liquidityUsd)} TVL`
-                            : "Pool active"}{" "}
-                          ·{" "}
-                          {asset.volume24hUsd
-                            ? `${compactMoney(asset.volume24hUsd)} 24h`
-                            : "—"}
-                        </span>
-                      </div>
-                      <div
-                        style={{
-                          textAlign: "right",
-                          minWidth: 65,
-                          fontSize: 12,
-                          fontWeight: 600,
-                        }}
-                      >
-                        {(
-                          (basket.source.assets.find(
-                            (a) => a.asset.mint === asset.mint,
-                          )?.weight ?? 0) / 100
-                        ).toFixed(2)}
-                        %
-                        <div className="allocation-bar">
-                          <i
-                            style={{
-                              width: `${(basket.source.assets.find((a) => a.asset.mint === asset.mint)?.weight ?? 0) / 100}%`,
-                            }}
-                          />
-                        </div>
-                      </div>
-                    </div>
-                  </li>
-                ))}
-              </ul>
+
+            {basket.source.assets.length ? (
+              <div className="holdings-table-wrap">
+                <table className="holdings-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">Asset</th>
+                      <th scope="col" className="num">
+                        Weight &amp; Split
+                      </th>
+                      <th scope="col" className="num">
+                        Token Price
+                      </th>
+                      <th scope="col" className="num">
+                        {tfShort} Return
+                      </th>
+                      <th scope="col" className="num">
+                        Pool TVL &amp; 24h Vol
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {basket.source.assets.map(({ asset, weight }) => {
+                      const perfItem = activePerf?.constituents.find(
+                        (c) => c.mint === asset.mint || c.symbol === asset.symbol,
+                      );
+                      const isGainer =
+                        activePerf?.topGainer?.symbol === asset.symbol;
+                      const isLoser =
+                        activePerf?.topLoser?.symbol === asset.symbol &&
+                        basket.assets.length > 1;
+                      const splitDollar = (activeSplitUsd * weight) / 10_000;
+                      const itemSpreadPct =
+                        asset.priceUsd != null &&
+                        asset.underlyingPriceUsd != null &&
+                        asset.underlyingPriceUsd > 0
+                          ? ((asset.priceUsd - asset.underlyingPriceUsd) /
+                              asset.underlyingPriceUsd) *
+                            100
+                          : null;
+                      const thinPool =
+                        asset.liquidityUsd !== null &&
+                        asset.liquidityUsd < 1000;
+
+                      return (
+                        <tr key={asset.mint}>
+                          <td>
+                            <Link
+                              href={`/stock/${encodeURIComponent(asset.mint)}`}
+                              className="holding-asset-link"
+                            >
+                              <AssetAvatar asset={asset} small />
+                              <div className="holding-asset-meta">
+                                <div className="holding-asset-top">
+                                  <strong>{asset.symbol}</strong>
+                                  {isGainer && (
+                                    <span className="perf-driver-pill top">
+                                      Top
+                                    </span>
+                                  )}
+                                  {isLoser && (
+                                    <span className="perf-driver-pill drag">
+                                      Drag
+                                    </span>
+                                  )}
+                                  {asset.tradingHalted && (
+                                    <span className="spread-pill" data-tone="warn">
+                                      Paused
+                                    </span>
+                                  )}
+                                  {thinPool && (
+                                    <span className="spread-pill" data-tone="warn">
+                                      Low TVL
+                                    </span>
+                                  )}
+                                </div>
+                                <span className="holding-subline">
+                                  {asset.name}
+                                </span>
+                              </div>
+                            </Link>
+                          </td>
+                          <td className="num">
+                            <div>
+                              <strong>{(weight / 100).toFixed(1)}%</strong>{" "}
+                              <span className="muted">
+                                ({money(splitDollar)})
+                              </span>
+                            </div>
+                            <div
+                              className="allocation-bar"
+                              style={{ marginLeft: "auto", width: 88 }}
+                            >
+                              <i style={{ width: `${weight / 100}%` }} />
+                            </div>
+                          </td>
+                          <td className="num">
+                            <div>
+                              <strong>{money(asset.priceUsd)}</strong>
+                            </div>
+                            {itemSpreadPct !== null ? (
+                              <span
+                                className="holding-subline"
+                                style={{
+                                  maxWidth: "none",
+                                  color:
+                                    Math.abs(itemSpreadPct) >= 3
+                                      ? "var(--warn)"
+                                      : "var(--muted)",
+                                }}
+                              >
+                                Ref {money(asset.underlyingPriceUsd)} (
+                                {formatSignedPct(itemSpreadPct, 1)})
+                              </span>
+                            ) : (
+                              <span className="holding-subline" style={{ maxWidth: "none" }}>
+                                {issuerLabel(asset.issuer, asset.coingeckoIssuerName)}
+                              </span>
+                            )}
+                          </td>
+                          <td className="num">
+                            <div>
+                              <Change value={perfItem?.changePct ?? asset.change24hPct} />
+                            </div>
+                            {perfItem?.contributionPct != null && (
+                              <span className="holding-subline" style={{ maxWidth: "none" }}>
+                                {formatSignedPct(perfItem.contributionPct)} contrib
+                              </span>
+                            )}
+                          </td>
+                          <td className="num">
+                            <div
+                              style={
+                                thinPool ? { color: "var(--down)" } : undefined
+                              }
+                            >
+                              <strong>
+                                {asset.liquidityUsd != null
+                                  ? `${compactMoney(asset.liquidityUsd)} TVL`
+                                  : "TVL —"}
+                              </strong>
+                            </div>
+                            <span className="holding-subline" style={{ maxWidth: "none" }}>
+                              {asset.volume24hUsd != null
+                                ? `${compactMoney(asset.volume24hUsd)} 24h`
+                                : "Vol —"}
+                            </span>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
             ) : (
               <Empty
                 title="Catalog still loading"
                 description="Basket components are resolved against the issuer’s live mainnet catalog."
               />
             )}
-            <p className="fineprint">
-              Composition is curated by Kite. No historical basket return or
-              yield is implied.
-            </p>
-            {basket.source.missingSymbols.length > 0 && (
-              <p className="fineprint">
-                Not currently in the issuer catalog:{" "}
-                {basket.source.missingSymbols.join(", ")}. The target allocation
-                is preserved until every component is available.
-              </p>
-            )}
-            {!!basket.source.unpricedSymbols?.length && (
-              <p className="fineprint">
-                Awaiting token-market prices for{" "}
-                {basket.source.unpricedSymbols.join(", ")}. Underlying share
-                references cannot be used for paper fills.
-              </p>
+
+            {(basket.source.missingSymbols.length > 0 ||
+              !!basket.source.unpricedSymbols?.length) && (
+              <div style={{ padding: "12px 18px", borderTop: "1px solid var(--line)" }}>
+                {basket.source.missingSymbols.length > 0 && (
+                  <p className="fineprint" style={{ marginTop: 0 }}>
+                    Not currently in catalog:{" "}
+                    {basket.source.missingSymbols.join(", ")}. Target weights
+                    remain preserved until available.
+                  </p>
+                )}
+                {!!basket.source.unpricedSymbols?.length && (
+                  <p className="fineprint" style={{ marginTop: 4 }}>
+                    Awaiting token-market prices for{" "}
+                    {basket.source.unpricedSymbols.join(", ")}.
+                  </p>
+                )}
+              </div>
             )}
           </section>
-        </div>
-        <aside>
-          <div className="panel trade-panel">
-            <h2>Own the idea.</h2>
-            <p className="muted" style={{ fontSize: 11, marginTop: 5 }}>
-              Allocate across this basket’s components.
-            </p>
-            {mode === "paper" ? (
-              <>
-                <label className="field-label" htmlFor="basket-amount">
-                  Total paper allocation
-                </label>
-                <div className="amount-field">
-                  <input
-                    id="basket-amount"
-                    inputMode="decimal"
-                    type="number"
-                    min="0.01"
-                    step="0.01"
-                    value={amount}
-                    readOnly={review}
-                    onChange={(e) => setAmount(e.target.value)}
-                  />
-                  <span>USD</span>
-                </div>
-                <div className="trade-summary">
-                  <div>
-                    <span>Available virtual cash</span>
-                    <span>{money(paper.cashUsd)}</span>
-                  </div>
-                  <div>
-                    <span>Approx. per component</span>
-                    <span>
-                      {basket.assets.length
-                        ? money(Number(amount) / basket.assets.length)
-                        : "—"}
-                    </span>
-                  </div>
-                  <div>
-                    <span>Assets</span>
-                    <span>{basket.assets.length}</span>
-                  </div>
-                </div>
-                {error && (
-                  <div
-                    className="notice error"
-                    role="alert"
-                    style={{ marginBottom: 15 }}
-                  >
-                    {error}
-                  </div>
-                )}
-                <button
-                  className="btn full"
-                  disabled={!basket.available || !(Number(amount) > 0)}
-                  onClick={submit}
-                >
-                  {review
-                    ? "Confirm paper allocation"
-                    : "Review paper allocation"}
-                  <ArrowUpRight size={14} />
-                </button>
-                {review && (
-                  <button
-                    className="btn ghost full"
-                    onClick={() => setReview(false)}
-                  >
-                    Edit allocation
-                  </button>
-                )}
-                <p className="fineprint">
-                  Each component creates an individual simulated buy at its
-                  latest reference price. Your virtual funds stay unchanged if
-                  any component is unavailable.
-                </p>
-              </>
-            ) : (
-              <ActualBasketPanel basket={basket.source} />
-            )}
-            <div className="divider" />
-            <Link href={`/sip?basket=${id}&mode=${mode}`} className="text-link">
-              {mode === "paper"
-                ? "Create a recurring paper plan"
-                : "Set up recurring investment"}{" "}
-              <ArrowUpRight size={13} />
-            </Link>
           </div>
-        </aside>
+        </div>
+
+        <div className="detail-right-col">
+          <aside className="detail-buy-rail">
+            <div className="panel trade-panel">
+              <div className="trade-panel-head">
+                <h2>Buy {basket.source.ticker || "basket"}</h2>
+                <span className={mode === "paper" ? "badge" : "badge lime"}>
+                  {mode === "paper" ? "Paper" : "Mainnet"}
+                </span>
+              </div>
+              {mode === "paper" ? (
+                <div className={styles.swapPanel}>
+                  <div className={styles.swapCard}>
+                    <div className={styles.swapCardTop}>
+                      <label htmlFor="basket-amount">
+                        {review
+                          ? "Confirm paper allocation"
+                          : "Allocation (Virtual USD)"}
+                      </label>
+                      <div className={styles.swapCardMeta}>
+                        <span>Cash {money(paper.cashUsd)}</span>
+                      </div>
+                    </div>
+                    <div className={styles.swapCardMain}>
+                      <span
+                        className={styles.compactTrigger}
+                        style={{ cursor: "default" }}
+                      >
+                        <span className={styles.compactSymbol}>USD</span>
+                      </span>
+                      <input
+                        id="basket-amount"
+                        className={styles.compactAmountInput}
+                        inputMode="decimal"
+                        type="number"
+                        min="0.01"
+                        step="0.01"
+                        placeholder="0.00"
+                        value={amount}
+                        readOnly={review}
+                        onChange={(e) => setAmount(e.target.value)}
+                      />
+                    </div>
+                    {!review && (
+                      <div className={styles.swapCardTop}>
+                        <span>Quick amount</span>
+                        <div className={styles.quickPills}>
+                          {[50, 100, 250].map((v) => (
+                            <button
+                              key={v}
+                              type="button"
+                              className={styles.quickPill}
+                              onClick={() => setAmount(String(v))}
+                            >
+                              ${v}
+                            </button>
+                          ))}
+                          <button
+                            type="button"
+                            className={styles.quickPill}
+                            onClick={() =>
+                              setAmount(
+                                String(Math.floor(paper.cashUsd * 100) / 100),
+                              )
+                            }
+                          >
+                            Max
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className={styles.quoteReviewBox}>
+                    <dl className={styles.quoteReviewList}>
+                      <div>
+                        <dt>Components</dt>
+                        <dd>{basket.assets.length} assets</dd>
+                      </div>
+                      <div>
+                        <dt>Avg. per asset</dt>
+                        <dd>
+                          {basket.assets.length && Number(amount) > 0
+                            ? money(Number(amount) / basket.assets.length)
+                            : "—"}
+                        </dd>
+                      </div>
+                    </dl>
+                  </div>
+
+                  {error && (
+                    <div
+                      className="notice error"
+                      role="alert"
+                      style={{ marginBottom: 0 }}
+                    >
+                      {error}
+                    </div>
+                  )}
+
+                  <div className={styles.actionRow}>
+                    <button
+                      className="btn full"
+                      disabled={!basket.available || !(Number(amount) > 0)}
+                      onClick={submitPaper}
+                    >
+                      {review ? (
+                        <>
+                          <Check size={15} />
+                          Confirm paper allocation
+                        </>
+                      ) : (
+                        <>
+                          Review paper allocation
+                          <ArrowUpRight size={14} />
+                        </>
+                      )}
+                    </button>
+                    {review && (
+                      <button
+                        type="button"
+                        className="btn secondary"
+                        onClick={() => setReview(false)}
+                      >
+                        Edit
+                      </button>
+                    )}
+                  </div>
+                  <p className="fineprint" style={{ marginTop: 0 }}>
+                    Simulated buy across every constituent · virtual funds only.
+                  </p>
+                </div>
+              ) : (
+                <ActualBasketPanel
+                  key={basket.source.id}
+                  basket={basket.source}
+                  onAmountPreviewUsd={setBuyPreviewUsd}
+                />
+              )}
+              <div className="trade-panel-foot">
+                <Link
+                  href={`/sip?basket=${id}&mode=${mode}`}
+                  className="text-link"
+                >
+                  {mode === "paper"
+                    ? "Create recurring paper plan"
+                    : "Set up recurring investment"}{" "}
+                  <ArrowUpRight size={13} />
+                </Link>
+                {mode === "actual" && (
+                  <div className="trade-panel-custody">
+                    <ShieldCheck size={14} />
+                    <span>Direct wallet tokens · no Kite vault.</span>
+                  </div>
+                )}
+              </div>
+            </div>
+          </aside>
+
+          <div className="detail-rail-info">
+            {basket.source.assets.length > 0 && (
+              <section className="rail-card" aria-label="Allocation mix">
+                <div className="rail-card-head">
+                  <h3>
+                    {isCustom ? "Custom weights" : "Equal weight"} ·{" "}
+                    {basket.assets.length} constituents
+                  </h3>
+                  <span className="rail-card-meta">
+                    {kindSummary || "Tokenized equities"}
+                  </span>
+                </div>
+                <div className="basket-mix-bar" aria-hidden="true">
+                  {basket.source.assets.map(({ asset, weight }, idx) => (
+                    <span
+                      key={asset.mint}
+                      title={`${asset.symbol} · ${(weight / 100).toFixed(1)}%`}
+                      style={{
+                        width: `${Math.max(1, weight / 100)}%`,
+                        background: MIX_PALETTE[idx % MIX_PALETTE.length],
+                      }}
+                    />
+                  ))}
+                </div>
+                <div className="basket-mix-legend">
+                  {basket.source.assets.map(({ asset, weight }, idx) => (
+                    <span className="basket-mix-item" key={asset.mint}>
+                      <i
+                        className="basket-mix-dot"
+                        style={{
+                          background: MIX_PALETTE[idx % MIX_PALETTE.length],
+                        }}
+                      />
+                      <span>
+                        {asset.symbol} {(weight / 100).toFixed(1)}%
+                      </span>
+                    </span>
+                  ))}
+                </div>
+              </section>
+            )}
+
+            <section
+              className="rail-card"
+              aria-label="Drivers and execution details"
+            >
+              <div className="rail-card-head">
+                <h3>Drivers &amp; Custody</h3>
+                <span className="rail-card-meta">{tfShort} snapshot</span>
+              </div>
+
+              {(activePerf?.topGainer?.changePct != null ||
+                (activePerf?.topLoser?.changePct != null &&
+                  activePerf.topLoser.symbol !==
+                    activePerf.topGainer?.symbol)) && (
+                <div className="rail-drivers-grid">
+                  {activePerf?.topGainer?.changePct != null && (
+                    <div className="rail-driver-box">
+                      <span className="rail-driver-label">Top mover</span>
+                      <div className="rail-driver-value">
+                        <span>{activePerf.topGainer.symbol}</span>
+                        <span
+                          className={
+                            activePerf.topGainer.changePct >= 0 ? "up" : "down"
+                          }
+                        >
+                          {formatSignedPct(activePerf.topGainer.changePct)}
+                        </span>
+                      </div>
+                      {activePerf.topGainer.contributionPct != null && (
+                        <span className="rail-driver-sub">
+                          {formatSignedPct(
+                            activePerf.topGainer.contributionPct,
+                          )}{" "}
+                          contrib
+                        </span>
+                      )}
+                    </div>
+                  )}
+                  {activePerf?.topLoser?.changePct != null &&
+                    activePerf.topLoser.symbol !==
+                      activePerf.topGainer?.symbol && (
+                      <div className="rail-driver-box">
+                        <span className="rail-driver-label">Drag</span>
+                        <div className="rail-driver-value">
+                          <span>{activePerf.topLoser.symbol}</span>
+                          <span
+                            className={
+                              activePerf.topLoser.changePct >= 0
+                                ? "up"
+                                : "down"
+                            }
+                          >
+                            {formatSignedPct(activePerf.topLoser.changePct)}
+                          </span>
+                        </div>
+                        {activePerf.topLoser.contributionPct != null && (
+                          <span className="rail-driver-sub">
+                            {formatSignedPct(
+                              activePerf.topLoser.contributionPct,
+                            )}{" "}
+                            contrib
+                          </span>
+                        )}
+                      </div>
+                    )}
+                </div>
+              )}
+
+              <dl className="rail-kv-list">
+                {mode === "paper" && totalHeldMicros > BigInt(0) && (
+                  <div className="rail-kv-row">
+                    <dt>Your paper holdings</dt>
+                    <dd>{money(Number(totalHeldMicros) / 1_000_000)}</dd>
+                  </div>
+                )}
+                <div className="rail-kv-row">
+                  <dt>Weakest pool</dt>
+                  <dd
+                    style={
+                      isThinLiquidity ? { color: "var(--down)" } : undefined
+                    }
+                  >
+                    {weakestLiquidity?.liquidityUsd != null
+                      ? `${weakestLiquidity.symbol} · ${compactMoney(weakestLiquidity.liquidityUsd)}`
+                      : "Unavailable"}
+                  </dd>
+                </div>
+                <div className="rail-kv-row">
+                  <dt>USDC routes</dt>
+                  <dd>
+                    {usdcCoverage?.checkedAt != null
+                      ? `${usdcCoverage.routable}/${usdcCoverage.total} routable${usdcCoverage.stale ? " (stale)" : ""}`
+                      : "Checked at review"}
+                  </dd>
+                </div>
+              </dl>
+
+              <p className="rail-note">
+                Direct wallet tokens — no Kite vault. Pyth reference prices &amp;
+                Weighted Largest-Remainder split; purchases settle via 1 atomic
+                transaction or an ordered Jito bundle verified at review.
+              </p>
+            </section>
+          </div>
+        </div>
       </div>
     </>
   );

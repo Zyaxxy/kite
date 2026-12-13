@@ -103,6 +103,11 @@
   gap: 14px;
 }
 
+.basket-perf-panel.embedded {
+  padding: 16px 18px;
+  gap: 12px;
+}
+
 .perf-header {
   display: flex;
   flex-direction: column;
@@ -191,11 +196,11 @@
 .perf-hero-card {
   display: grid;
   grid-template-columns: 1.4fr 1fr;
-  gap: 16px;
+  gap: 12px;
   background: var(--raised);
   border: 1px solid var(--line);
   border-radius: 12px;
-  padding: 16px 18px;
+  padding: 12px 14px;
   align-items: center;
 }
 
@@ -264,6 +269,35 @@
   color: var(--muted);
   font-size: var(--text-caption);
   margin-left: 4px;
+}
+
+.perf-movers-inline {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.perf-mover-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  padding: 2px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.perf-mover-chip.up {
+  color: var(--up);
+  border-color: color-mix(in srgb, var(--up) 25%, transparent);
+}
+
+.perf-mover-chip.down {
+  color: var(--down);
+  border-color: color-mix(in srgb, var(--down) 25%, transparent);
 }
 
 .perf-investment-controls {
@@ -353,6 +387,9 @@
   height: 170px;
   overflow: visible;
   cursor: crosshair;
+}
+.basket-perf-panel.embedded .perf-svg-chart {
+  height: 142px;
 }
 
 .perf-chart-tooltip-bar {

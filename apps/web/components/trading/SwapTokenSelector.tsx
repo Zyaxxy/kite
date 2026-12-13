@@ -112,6 +112,7 @@ export function SwapTokenSelector({
   holdings = [],
   walletConnected = false,
   balancesLoading = false,
+  compact = false,
 }: {
   label: string;
   token: SwapToken;
@@ -121,6 +122,7 @@ export function SwapTokenSelector({
   holdings?: MainnetHolding[];
   walletConnected?: boolean;
   balancesLoading?: boolean;
+  compact?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [scope, setScope] = useState<"wallet" | "all">("wallet");
@@ -188,13 +190,13 @@ export function SwapTokenSelector({
   const selectedBalance = owned.get(token.mint);
 
   return (
-    <div className={styles.selector}>
-      <span className={styles.label}>{label}</span>
+    <div className={compact ? styles.compactSelector : styles.selector}>
+      {!compact && <span className={styles.label}>{label}</span>}
       <GlideSelect
         ariaLabel={`${label}: ${token.symbol}`}
         value={token.mint}
         disabled={disabled}
-        className={styles.trigger}
+        className={compact ? styles.compactTrigger : styles.trigger}
         menuWidth={320}
         open={open}
         onOpenChange={(next) => {
@@ -213,19 +215,26 @@ export function SwapTokenSelector({
           placeholder: "Name or mint address",
         }}
         triggerContent={
-          <>
-            <TokenAvatar token={token} fetchMissing />
-            <span className={styles.identity}>
-              <strong>{token.symbol}</strong>
-              <small>{token.name}</small>
-            </span>
-            {selectedBalance && (
-              <span className={styles.balance}>
-                <strong>{units(selectedBalance.amount)}</strong>
-                <small>In wallet</small>
+          compact ? (
+            <>
+              <TokenAvatar token={token} fetchMissing />
+              <span className={styles.compactSymbol}>{token.symbol}</span>
+            </>
+          ) : (
+            <>
+              <TokenAvatar token={token} fetchMissing />
+              <span className={styles.identity}>
+                <strong>{token.symbol}</strong>
+                <small>{token.name}</small>
               </span>
-            )}
-          </>
+              {selectedBalance && (
+                <span className={styles.balance}>
+                  <strong>{units(selectedBalance.amount)}</strong>
+                  <small>In wallet</small>
+                </span>
+              )}
+            </>
+          )
         }
         menuHeader={
           <div className={styles.tabs} role="group" aria-label="Token source">
@@ -331,23 +340,25 @@ export function SwapTokenSelector({
           };
         })}
       />
-      <div className={styles.address}>
-        <span>
-          {token.source === "issuer"
-            ? "Issuer asset"
-            : token.verified
-              ? "Verified token"
-              : "Unverified token"}
-        </span>
-        <a
-          href={`https://solscan.io/token/${token.mint}`}
-          target="_blank"
-          rel="noreferrer"
-          title={token.mint}
-        >
-          {token.mint.slice(0, 5)}…{token.mint.slice(-4)}
-        </a>
-      </div>
+      {!compact && (
+        <div className={styles.address}>
+          <span>
+            {token.source === "issuer"
+              ? "Issuer asset"
+              : token.verified
+                ? "Verified token"
+                : "Unverified token"}
+          </span>
+          <a
+            href={`https://solscan.io/token/${token.mint}`}
+            target="_blank"
+            rel="noreferrer"
+            title={token.mint}
+          >
+            {token.mint.slice(0, 5)}…{token.mint.slice(-4)}
+          </a>
+        </div>
+      )}
     </div>
   );
 }

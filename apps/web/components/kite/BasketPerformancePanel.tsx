@@ -40,12 +40,26 @@ export function BasketPerformancePanel({
   basket,
   defaultTimeframe = "30d",
   compact = false,
+  embedded = false,
+  hideAttribution = false,
+  hideMovers = false,
+  hideFooter = false,
   onClose,
+  onPerformanceChange,
 }: {
   basket: BasketDisplay | MarketBasket;
   defaultTimeframe?: BasketTimeframe;
   compact?: boolean;
+  embedded?: boolean;
+  hideAttribution?: boolean;
+  hideMovers?: boolean;
+  hideFooter?: boolean;
   onClose?: () => void;
+  onPerformanceChange?: (
+    performance: BasketPerformance,
+    timeframe: BasketTimeframe,
+    amountUsd: number,
+  ) => void;
 }) {
   const [timeframe, setTimeframe] = useState<BasketTimeframe>(defaultTimeframe);
   const [amount, setAmount] = useState<number>(1000);
@@ -167,45 +181,50 @@ export function BasketPerformancePanel({
 
   const activeTimeframeObj = TIMEFRAMES.find((t) => t.id === timeframe) ?? TIMEFRAMES[0];
 
+  useEffect(() => {
+    onPerformanceChange?.(performance, timeframe, amount);
+  }, [performance, timeframe, amount, onPerformanceChange]);
+
   return (
-    <div className={`basket-perf-panel panel ${compact ? "compact" : ""}`}>
-      {/* Panel Header */}
-      <div className="perf-header">
-        <div className="perf-title-row">
-          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-            {performance.status === "partial" && (
-              <span className="perf-status-badge partial" title="Some constituents lack price observations">
-                Partial Data
-              </span>
-            )}
-            {performance.status === "live" && (
-              <span className="perf-status-badge live" title="All constituents priced & verified">
-                Live Data
-              </span>
+    <div className={`basket-perf-panel panel ${compact ? "compact" : ""} ${embedded ? "embedded" : ""}`}>
+      {!embedded && (
+        <div className="perf-header">
+          <div className="perf-title-row">
+            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              {performance.status === "partial" && (
+                <span className="perf-status-badge partial" title="Some constituents lack price observations">
+                  Partial Data
+                </span>
+              )}
+              {performance.status === "live" && (
+                <span className="perf-status-badge live" title="All constituents priced & verified">
+                  Live Data
+                </span>
+              )}
+            </div>
+            {onClose && (
+              <button
+                type="button"
+                className="icon-btn"
+                onClick={onClose}
+                aria-label="Close performance view"
+                style={{ marginLeft: "auto" }}
+              >
+                <X size={16} />
+              </button>
             )}
           </div>
-          {onClose && (
-            <button
-              type="button"
-              className="icon-btn"
-              onClick={onClose}
-              aria-label="Close performance view"
-              style={{ marginLeft: "auto" }}
-            >
-              <X size={16} />
-            </button>
-          )}
-        </div>
 
-        <div className="perf-subhead">
-          <h2>{basket.name}</h2>
-          <span className="perf-ticker">{(basket as any).ticker || "BASKET"}</span>
+          <div className="perf-subhead">
+            <h2>{basket.name}</h2>
+            <span className="perf-ticker">{(basket as any).ticker || "BASKET"}</span>
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Timeframe Selector Tabs */}
       <div className="perf-timeframe-toolbar">
-        <div className="filter-tabs" role="group" aria-label="Select performance timeframe">
+        <div className="filter-tabs" role="group" aria-label="Select performance timeframe" style={{ margin: 0 }}>
           {TIMEFRAMES.map((t) => (
             <button
               key={t.id}
@@ -222,12 +241,24 @@ export function BasketPerformancePanel({
           ))}
         </div>
 
-        {loading && (
-          <div className="perf-loading-indicator" role="status">
-            <RefreshCw size={13} className="spin" />
-            <span>Calculating…</span>
-          </div>
-        )}
+        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          {embedded && performance.status === "partial" && (
+            <span className="perf-status-badge partial" title="Some constituents lack historical or live price observations">
+              Partial Data
+            </span>
+          )}
+          {embedded && performance.status === "live" && (
+            <span className="perf-status-badge live" title="All constituents priced & verified">
+              Live Data
+            </span>
+          )}
+          {loading && (
+            <div className="perf-loading-indicator" role="status">
+              <RefreshCw size={13} className="spin" />
+              <span>Updating…</span>
+            </div>
+          )}
+        </div>
       </div>
 
       {/* Hero Metric & P&L Card */}
@@ -242,20 +273,43 @@ export function BasketPerformancePanel({
           </div>
 
           <div className="perf-pnl-summary">
-            {pnlUsd !== null && endValue !== null ? (
-              <p>
-                <strong className={isPositive ? "up" : "down"}>
-                  {pnlUsd >= 0 ? "+" : ""}${Math.abs(pnlUsd).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                </strong>{" "}
-                <span>
-                  {pnlUsd >= 0 ? "Profit" : "Loss"} on {money(amount)}
-                </span>{" "}
-                <span className="perf-new-total">
-                  (Est. Value: {money(endValue)})
-                </span>
-              </p>
-            ) : (
+            {pnlUsd !== null && endValue !== null ? (() => {
+              const cleanPnl = Math.abs(pnlUsd) < 0.005 ? 0 : pnlUsd;
+              return (
+                <p>
+                  <strong className={cleanPnl >= 0 ? "up" : "down"}>
+                    {cleanPnl >= 0 ? "+" : "-"}${Math.abs(cleanPnl).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  </strong>{" "}
+                  <span>
+                    {cleanPnl >= 0 ? "gain" : "loss"} on {money(amount)}
+                  </span>{" "}
+                  <span className="perf-new-total">
+                    (Est. {money(endValue)})
+                  </span>
+                </p>
+              );
+            })() : (
               <p className="muted">Constituent pricing incomplete for P&amp;L projection.</p>
+            )}
+            {!hideMovers && (performance.topGainer || performance.topLoser) && (
+              <div className="perf-movers-inline">
+                {performance.topGainer && performance.topGainer.changePct !== null && (
+                  <span className="perf-mover-chip up">
+                    Top: <strong>{performance.topGainer.symbol}</strong>{" "}
+                    {performance.topGainer.changePct >= 0 ? "+" : ""}
+                    {performance.topGainer.changePct.toFixed(2)}%
+                  </span>
+                )}
+                {performance.topLoser &&
+                  performance.topLoser.changePct !== null &&
+                  performance.topLoser.symbol !== performance.topGainer?.symbol && (
+                    <span className="perf-mover-chip down">
+                      Drag: <strong>{performance.topLoser.symbol}</strong>{" "}
+                      {performance.topLoser.changePct >= 0 ? "+" : ""}
+                      {performance.topLoser.changePct.toFixed(2)}%
+                    </span>
+                  )}
+              </div>
             )}
           </div>
         </div>
@@ -412,6 +466,7 @@ export function BasketPerformancePanel({
       </div>
 
       {/* Constituent Attribution & Contribution Table */}
+      {!hideAttribution && (
       <div className="perf-attribution-section">
         <div className="flex-between" style={{ marginBottom: 10 }}>
           <h4 style={{ margin: 0, fontSize: 13, fontWeight: 600 }}>Constituent Attribution</h4>
@@ -505,6 +560,7 @@ export function BasketPerformancePanel({
           </table>
         </div>
       </div>
+      )}
 
       {/* Warnings & Notes */}
       {error && (
@@ -515,17 +571,19 @@ export function BasketPerformancePanel({
       )}
 
       {/* Data Source & Oracle Footnote */}
-      <div className="perf-footer">
-        <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-          <ShieldCheck size={14} className="up" />
-          <span>
-            Verified by <strong>Pyth Network Oracles</strong> &amp; daily market closes.
+      {!hideFooter && (
+        <div className="perf-footer">
+          <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+            <ShieldCheck size={14} className="up" />
+            <span>
+              Verified by <strong>Pyth Network Oracles</strong> &amp; daily market closes.
+            </span>
+          </div>
+          <span className="muted">
+            Weighted Largest-Remainder allocation · Non-custodial direct delivery.
           </span>
         </div>
-        <span className="muted">
-          Weighted Largest-Remainder allocation · Non-custodial direct delivery.
-        </span>
-      </div>
+      )}
     </div>
   );
 }

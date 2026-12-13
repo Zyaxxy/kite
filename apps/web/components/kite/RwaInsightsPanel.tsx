@@ -107,7 +107,13 @@ function PoolSparkline({ candles }: { candles: SolanaOhlcvCandle[] }) {
   );
 }
 
-export function RwaInsightsPanel({ asset }: { asset: MarketAsset }) {
+export function RwaInsightsPanel({
+  asset,
+  embedded = false,
+}: {
+  asset: MarketAsset;
+  embedded?: boolean;
+}) {
   const [maxPremiumBps, setMaxPremiumBps] = useState<number>(300);
   const [data, setData] = useState<RwaPoolsPayload | null>(null);
   const [loading, setLoading] = useState(true);
@@ -197,12 +203,16 @@ export function RwaInsightsPanel({ asset }: { asset: MarketAsset }) {
         ? "badge"
         : "badge";
 
+  const Wrapper = embedded ? "div" : "section";
   return (
-    <section className="panel panel-pad" style={{ marginTop: 18 }}>
+    <Wrapper
+      className={embedded ? "research-section" : "panel panel-pad"}
+      style={embedded ? undefined : { marginTop: 18 }}
+    >
       <div className="flex-between" style={{ gap: 12, flexWrap: "wrap" }}>
         <div>
-          <h3 style={{ marginTop: 4 }}>
-            Onchain liquidity, spread &amp; execution guard
+          <h3 style={{ marginTop: 0 }}>
+            On-chain liquidity, spread &amp; execution guard
           </h3>
         </div>
         <div
@@ -498,6 +508,6 @@ export function RwaInsightsPanel({ asset }: { asset: MarketAsset }) {
           </div>
         </div>
       )}
-    </section>
+    </Wrapper>
   );
 }

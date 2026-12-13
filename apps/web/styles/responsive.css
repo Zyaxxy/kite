@@ -55,7 +55,7 @@
     display: none;
   }
   .detail-grid {
-    grid-template-columns: minmax(0, 1fr) 300px;
+    grid-template-columns: minmax(0, 1fr) 356px;
   }
   .search-trigger {
     min-width: 170px;
@@ -96,7 +96,37 @@
   .hero-copy h2 {
     font-size: var(--text-page-mobile);
   }
-  .detail-grid,
+  .detail-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    width: 100%;
+    max-width: 100%;
+  }
+  .detail-left-col,
+  .detail-right-col {
+    display: contents;
+  }
+  .detail-header-zone,
+  .detail-buy-rail,
+  .detail-body-zone,
+  .detail-rail-info {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+  }
+  .detail-header-zone {
+    order: 1;
+  }
+  .detail-buy-rail {
+    order: 2;
+  }
+  .detail-body-zone {
+    order: 3;
+  }
+  .detail-rail-info {
+    order: 4;
+  }
   .plan-layout {
     grid-template-columns: 1fr;
   }
@@ -105,6 +135,8 @@
   }
   .trade-panel {
     position: static;
+    max-height: none;
+    overflow: visible;
   }
   .portfolio-overview {
     grid-template-columns: 1fr;
@@ -375,22 +407,71 @@
     font-size: var(--text-caption);
   }
   .detail-title h1 {
-    font-size: 28px;
+    font-size: 25px;
   }
   .detail-price {
-    font-size: 42px;
+    font-size: 32px;
   }
-  .quote-space {
-    padding: 24px;
+  .stock-price-row {
+    padding: 16px;
   }
-  .stats-grid {
-    gap: 12px;
+  .stock-underlying-box {
+    width: 100%;
+    align-items: flex-start;
   }
-  .stats-grid dd {
-    font-size: var(--text-body);
+  .stock-kpi-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .stats-grid dt {
-    font-size: 9px;
+  .stock-kpi-strip > div {
+    border-bottom: 1px solid var(--line);
+  }
+  .stock-kpi-strip > div:nth-child(2n) {
+    border-right: 0;
+  }
+  .stock-kpi-strip > div:nth-last-child(-n + 2) {
+    border-bottom: 0;
+  }
+  .basket-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .holdings-table thead {
+    display: none;
+  }
+  .holdings-table,
+  .holdings-table tbody {
+    display: block;
+    width: 100%;
+  }
+  .holdings-table tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px 12px;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--line);
+  }
+  .holdings-table tbody tr:last-child {
+    border-bottom: 0;
+  }
+  .holdings-table td {
+    padding: 0;
+    border-bottom: 0;
+  }
+  .holdings-table td.num {
+    text-align: right;
+  }
+  .holdings-table td:nth-child(3),
+  .holdings-table td:nth-child(4),
+  .holdings-table td:nth-child(5) {
+    text-align: left;
+    font-size: 12px;
+  }
+  .holdings-table td:nth-child(5) {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-top: 4px;
+    border-top: 1px dashed var(--line);
   }
   .portfolio-metrics {
     gap: 23px;

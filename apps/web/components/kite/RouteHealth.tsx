@@ -22,14 +22,16 @@ export function RouteHealthReport({
   value,
   loading,
   error,
+  compact = false,
 }: {
   input: BasketRouteHealthRequest | null;
   value: BasketRouteHealth | null;
   loading: boolean;
   error: string;
+  compact?: boolean;
 }) {
   if (!input)
-    return (
+    return compact ? null : (
       <p className="fineprint">
         Choose USDC, USDT or SOL and an amount to check stock routes.
       </p>
@@ -40,6 +42,75 @@ export function RouteHealthReport({
   const unknown =
     value?.legs.filter((leg) => leg.status === "unknown").length ?? 0;
   const guidance = routeHealthGuidance(value);
+  const allReady = Boolean(value && count === value.legs.length && unknown === 0);
+
+  if (compact) {
+    return (
+      <div className={styles.compact} aria-live="polite" aria-busy={loading}>
+        {loading ? (
+          <div className={styles.compactStatus}>
+            <span className={styles.compactBadge}>
+              <span className={styles.compactDot} />
+              Checking routes across basket…
+            </span>
+          </div>
+        ) : error ? (
+          <div className={styles.compactStatus}>
+            <span className={styles.compactBadge}>
+              <span className={styles.compactDot} data-warn="true" />
+              {error}
+            </span>
+          </div>
+        ) : value ? (
+          <>
+            <details>
+              <summary>
+                <span className={styles.compactBadge}>
+                  <span
+                    className={styles.compactDot}
+                    data-ready={allReady}
+                    data-warn={!allReady}
+                  />
+                  {count}/{value.legs.length} {value.inputSymbol} routes ready
+                  {unknown > 0 ? ` · ${unknown} unknown` : ""}
+                  {stale ? " · stale" : ""}
+                </span>
+                <span className={styles.compactChevron}>Details</span>
+              </summary>
+              <div className={styles.rows}>
+                {value.legs.map((leg) => (
+                  <div key={leg.mint} className={styles.row}>
+                    <div className={styles.label}>
+                      <strong>{leg.symbol}</strong>
+                      <span data-ready={leg.status === "routable"}>
+                        {ROUTE_HEALTH_LABELS[leg.status]}
+                      </span>
+                    </div>
+                    <p>{leg.detail}</p>
+                    <p>
+                      {leg.liquidityUsd === null
+                        ? "Liquidity unavailable"
+                        : `Pool TVL: ${new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format(leg.liquidityUsd)}`}
+                      {" · "}
+                      {new Date(leg.checkedAt).toLocaleTimeString([], {
+                        hour: "2-digit",
+                        minute: "2-digit",
+                      })}
+                    </p>
+                  </div>
+                ))}
+                <p className={styles.note}>
+                  Exact amounts and transaction fit are verified at review.
+                </p>
+              </div>
+            </details>
+            {guidance && <p className={styles.note}>{guidance}</p>}
+          </>
+        ) : null}
+      </div>
+    );
+  }
+
   return (
     <div className={styles.health} aria-live="polite" aria-busy={loading}>
       <div className={styles.heading}>

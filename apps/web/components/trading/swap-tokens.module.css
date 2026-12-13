@@ -2,8 +2,348 @@
 .swapPanel {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 12px;
   min-width: 0;
+}
+.compactHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.walletChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--raised);
+  font-size: var(--text-micro);
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.walletDot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--up);
+  flex-shrink: 0;
+}
+.compactRefresh {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  transition: color 120ms ease-out, background-color 120ms ease-out;
+}
+.compactRefresh:hover:not(:disabled) {
+  color: var(--ink);
+  background: var(--paper);
+}
+.compactRefresh:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.compactSelector {
+  min-width: 0;
+  flex-shrink: 0;
+}
+.compactTrigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 5px 10px 5px 6px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink);
+  font-weight: 600;
+  font-size: var(--text-small);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.compactTrigger .monogram {
+  width: 26px;
+  height: 26px;
+  font-size: 0.65rem;
+}
+.compactSymbol {
+  font-size: var(--text-small);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.swapBoxStack {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.swapCard {
+  background: var(--raised);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  transition: border-color 140ms ease-out;
+}
+.swapCard:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+.swapCardTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: var(--text-micro);
+  color: var(--muted);
+}
+.swapCardMeta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  font-variant-numeric: tabular-nums;
+}
+.quickPills {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.quickPill {
+  min-height: 22px;
+  padding: 2px 7px;
+  border-radius: 5px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 10px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 100ms ease-out, border-color 100ms ease-out;
+}
+.quickPill:hover:not(:disabled) {
+  background: var(--paper);
+  border-color: var(--muted);
+}
+.quickPill:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.swapCardMain {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+}
+.swapPanel .compactAmountInput,
+.compactAmountInput {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  padding: 2px 0;
+  text-align: right;
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: 24px;
+  font-weight: 500;
+  line-height: 1.2;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+  outline: none;
+}
+.swapPanel .compactAmountInput::placeholder,
+.compactAmountInput::placeholder {
+  color: var(--muted);
+  opacity: 0.55;
+}
+.compactReceiveValue {
+  flex: 1;
+  min-width: 0;
+  text-align: right;
+  font-size: 24px;
+  font-weight: 500;
+  line-height: 1.2;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.compactReceiveValue[data-empty="true"] {
+  color: var(--muted);
+  opacity: 0.65;
+}
+.compactReverse {
+  align-self: center;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  margin-block: -15px;
+  position: relative;
+  z-index: 2;
+  border: 3px solid var(--surface);
+  border-radius: 10px;
+  background: var(--paper);
+  color: var(--ink);
+  cursor: pointer;
+  box-sizing: content-box;
+  transition: transform 120ms ease-out, background-color 120ms ease-out;
+}
+.compactReverse:hover:not(:disabled) {
+  background: var(--raised);
+  transform: scale(1.06);
+}
+.compactReverse:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.quoteReviewBox {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--paper);
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.quoteReviewList {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  font-size: var(--text-caption);
+}
+.quoteReviewList > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+}
+.quoteReviewList dt {
+  color: var(--muted);
+}
+.quoteReviewList dd {
+  margin: 0;
+  text-align: right;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.actionRow {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+}
+.actionRow > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+.refreshBtn {
+  min-width: 44px;
+  width: 44px;
+  padding: 0;
+  flex-shrink: 0;
+}
+.slippageRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.slippageLabel {
+  font-size: var(--text-caption);
+  color: var(--muted);
+  white-space: nowrap;
+}
+.slippagePills {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+}
+.slippagePills button {
+  min-height: 28px;
+  padding: 4px 9px;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--muted);
+  font-size: var(--text-micro);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: background-color 120ms ease-out, color 120ms ease-out;
+}
+.slippagePills button[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+.outputsGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.outputCell {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 7px 9px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--raised);
+  font-size: var(--text-micro);
+  font-variant-numeric: tabular-nums;
+  min-width: 0;
+}
+.outputCell span {
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.outputCell strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+.splitPreview {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.splitChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 7px;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+.splitChip strong {
+  color: var(--ink);
+  font-weight: 600;
 }
 .selector {
   min-width: 0;
@@ -286,7 +626,7 @@
   border: 0;
   border-radius: 999px;
   background: var(--accent);
-  color: var(--forest);
+  color: var(--accent-ink);
   font: inherit;
   font-weight: 700;
   cursor: pointer;

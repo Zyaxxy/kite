@@ -96,6 +96,7 @@ test("basket review waits for the active route check but unknown results can sti
           ],
         },
         "next/link": { default: noOp },
+        "lucide-react": { RefreshCw: noOp },
         "@kite/sdk": sdk,
         "./SwapTokenSelector": { SwapTokenSelector: noOp },
         "./swap-tokens.module.css": { default: {} },

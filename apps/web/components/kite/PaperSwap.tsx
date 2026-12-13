@@ -70,6 +70,7 @@ export function PaperSwap({
   account,
   onSwap,
   disabled = false,
+  inline = false,
 }: {
   asset: MarketAsset;
   assets: MarketAsset[];
@@ -80,6 +81,7 @@ export function PaperSwap({
     inputQuantity: number,
   ) => void;
   disabled?: boolean;
+  inline?: boolean;
 }) {
   const id = useId();
   const [inputMint, setInputMint] = useState("");
@@ -176,53 +178,66 @@ export function PaperSwap({
     }
   }
 
-  return (
-    <details className={styles.paperDetails}>
-      <summary>
-        <ArrowRightLeft size={16} aria-hidden="true" /> Swap paper assets{" "}
-        <ChevronDown size={16} aria-hidden="true" />
-      </summary>
-      <div className={styles.paperContent}>
-        <p className="fineprint">
-          Exchange a paper holding for another market asset using observed
-          token-market prices.
+  const body = (
+    <div className={styles.paperContent} style={inline ? { paddingTop: 0, gap: 12 } : undefined}>
+      {!input ? (
+        <p className="notice" style={{ marginBottom: 0 }}>
+          {account.positions.length
+            ? "Refresh markets to load your paper holdings before swapping."
+            : "Buy a paper asset first. Your holdings will appear here."}
         </p>
-        {!input ? (
-          <p className="notice">
-            {account.positions.length
-              ? "Refresh markets to load your paper holdings before swapping."
-              : "Buy a paper asset first. Your holdings will appear here."}
-          </p>
-        ) : (
-          <>
-            <div className={styles.swapSide}>
-              <label className={styles.label} htmlFor={`${id}-pay`}>
-                You pay
-              </label>
-              <div className={styles.paperToken}>
-                <TokenAvatar token={input} fetchMissing />
-                <GlideSelect
-                  id={`${id}-pay`}
-                  ariaLabel="You pay"
-                  value={input.mint}
-                  disabled={disabled || Boolean(review)}
-                  onChange={(value) => {
-                    setInputMint(value);
-                    setAmount("");
-                    setSuccess(null);
-                  }}
-                  menuWidth={280}
-                  options={held.map((item) => ({
-                    value: item.mint,
-                    label: `${item.symbol} · ${item.name}${!canPrice(item) ? " · Unavailable" : ""}`,
-                    disabled: !canPrice(item),
-                  }))}
-                />
+      ) : (
+        <>
+          <div className={styles.swapBoxStack}>
+            <div className={styles.swapCard}>
+              <div className={styles.swapCardTop}>
+                <label htmlFor={`${id}-quantity`}>You pay</label>
+                <div className={styles.swapCardMeta}>
+                  <span>
+                    Avail{" "}
+                    <Units
+                      value={holding?.quantity ?? null}
+                      price={input.priceUsd}
+                    />{" "}
+                    {input.symbol}
+                  </span>
+                  {!review && (
+                    <button
+                      type="button"
+                      className={styles.quickPill}
+                      disabled={disabled || !holding}
+                      onClick={() => setAmount(decimal(holding?.quantity ?? 0))}
+                    >
+                      Max
+                    </button>
+                  )}
+                </div>
               </div>
-              <label className={styles.amountField} htmlFor={`${id}-quantity`}>
-                <span className={styles.label}>Paper units to swap</span>
+              <div className={styles.swapCardMain}>
+                <div className={styles.paperToken} style={{ flexShrink: 0, minWidth: 124, maxWidth: "54%" }}>
+                  <TokenAvatar token={input} fetchMissing />
+                  <GlideSelect
+                    id={`${id}-pay`}
+                    ariaLabel="You pay"
+                    value={input.mint}
+                    disabled={disabled || Boolean(review)}
+                    onChange={(value) => {
+                      setInputMint(value);
+                      setAmount("");
+                      setSuccess(null);
+                    }}
+                    menuWidth={280}
+                    size="sm"
+                    options={held.map((item) => ({
+                      value: item.mint,
+                      label: `${item.symbol} · ${item.name}${!canPrice(item) ? " · Unavailable" : ""}`,
+                      disabled: !canPrice(item),
+                    }))}
+                  />
+                </div>
                 <input
                   id={`${id}-quantity`}
+                  className={styles.compactAmountInput}
                   inputMode="decimal"
                   type="text"
                   placeholder="0.00"
@@ -234,157 +249,134 @@ export function PaperSwap({
                     setSuccess(null);
                   }}
                 />
-              </label>
-              <div className={styles.amountActions}>
-                <span>
-                  Available{" "}
-                  <Units
-                    value={holding?.quantity ?? null}
-                    price={input.priceUsd}
-                  />{" "}
-                  {input.symbol}
-                </span>
-                {!review && (
-                  <div>
-                    <button
-                      type="button"
-                      disabled={disabled || !holding}
-                      onClick={() => setAmount(decimal(holding?.quantity ?? 0))}
-                    >
-                      Max
-                    </button>
-                  </div>
-                )}
               </div>
             </div>
-            <span className={styles.paperArrow} aria-hidden="true">
-              <ArrowDown size={17} />
+            <span className={styles.compactReverse} aria-hidden="true" style={{ cursor: "default" }}>
+              <ArrowDown size={14} />
             </span>
-            <div className={styles.swapSide}>
-              <label className={styles.label} htmlFor={`${id}-receive`}>
-                You receive
-              </label>
-              <div className={styles.paperToken}>
-                {output && <TokenAvatar token={output} fetchMissing />}
-                <GlideSelect
-                  id={`${id}-receive`}
-                  ariaLabel="You receive"
-                  value={output?.mint ?? ""}
-                  disabled={disabled || Boolean(review)}
-                  onChange={(value) => {
-                    setOutputMint(value);
-                    setSuccess(null);
-                  }}
-                  menuWidth={280}
-                  options={[
-                    ...(!output ? [{ value: "", label: "No priced market asset available" }] : []),
-                    ...availableOutputs.map((item) => ({
-                      value: item.mint,
-                      label: `${item.symbol} · ${item.name}`,
-                    })),
-                  ]}
-                />
-              </div>
-              <div className={styles.receiveAmount}>
-                <Units
-                  value={review?.outputQuantity ?? estimatedOutput}
-                  price={output?.priceUsd ?? null}
-                />
-              </div>
-              <p className="fineprint">
-                Estimated paper units · observed token prices
-              </p>
-            </div>
-            <div className="trade-summary" aria-live="polite">
-              <div>
-                <span>Paper units available</span>
-                <span>
-                  <Units
-                    value={holding?.quantity ?? null}
-                    price={input.priceUsd}
-                  />
-                </span>
-              </div>
-              <div>
-                <span>Virtual swap value</span>
+            <div className={styles.swapCard}>
+              <div className={styles.swapCardTop}>
+                <span>You receive</span>
                 <span className="font-mono tabular-nums">
                   {virtualValue(review?.valueUsd ?? estimatedValue)}
                 </span>
               </div>
-              <div>
-                <span>
-                  {review ? "Paper units to receive" : "Estimated paper units"}
-                </span>
-                <span>
+              <div className={styles.swapCardMain}>
+                <div className={styles.paperToken} style={{ flexShrink: 0, minWidth: 124, maxWidth: "54%" }}>
+                  {output && <TokenAvatar token={output} fetchMissing />}
+                  <GlideSelect
+                    id={`${id}-receive`}
+                    ariaLabel="You receive"
+                    value={output?.mint ?? ""}
+                    disabled={disabled || Boolean(review)}
+                    onChange={(value) => {
+                      setOutputMint(value);
+                      setSuccess(null);
+                    }}
+                    menuWidth={280}
+                    size="sm"
+                    options={[
+                      ...(!output ? [{ value: "", label: "No priced market asset available" }] : []),
+                      ...availableOutputs.map((item) => ({
+                        value: item.mint,
+                        label: `${item.symbol} · ${item.name}`,
+                      })),
+                    ]}
+                  />
+                </div>
+                <div
+                  className={styles.compactReceiveValue}
+                  data-empty={(review?.outputQuantity ?? estimatedOutput) == null}
+                >
                   <Units
                     value={review?.outputQuantity ?? estimatedOutput}
                     price={output?.priceUsd ?? null}
-                  />{" "}
-                  {output?.symbol}
-                </span>
-              </div>
-              <div>
-                <span>Paper cash after swap</span>
-                <span className="font-mono tabular-nums">
-                  {virtualValue(account.cashUsd)}
-                </span>
+                  />
+                </div>
               </div>
             </div>
-            <button
-              className="btn full"
-              type="button"
-              disabled={
-                disabled ||
-                !output ||
-                !canPrice(input) ||
-                !(quantity > 0) ||
-                !Number.isFinite(quantity)
-              }
-              onClick={submit}
-            >
-              {review ? (
-                <>
-                  <Check size={15} />
-                  Confirm paper swap
-                </>
-              ) : (
-                <>
-                  <ArrowRightLeft size={15} />
-                  Review paper swap
-                </>
-              )}
-            </button>
-            {review && (
-              <button
-                className="btn ghost full"
-                type="button"
-                onClick={() => setReview(null)}
-              >
-                Edit swap
-              </button>
+          </div>
+
+          <div className="trade-summary" aria-live="polite" style={{ margin: "2px 0" }}>
+            <div>
+              <span>Swap value</span>
+              <span className="font-mono tabular-nums">
+                {virtualValue(review?.valueUsd ?? estimatedValue)}
+              </span>
+            </div>
+            <div>
+              <span>Paper cash unchanged</span>
+              <span className="font-mono tabular-nums">
+                {virtualValue(account.cashUsd)}
+              </span>
+            </div>
+          </div>
+
+          <button
+            className="btn full"
+            type="button"
+            disabled={
+              disabled ||
+              !output ||
+              !canPrice(input) ||
+              !(quantity > 0) ||
+              !Number.isFinite(quantity)
+            }
+            onClick={submit}
+          >
+            {review ? (
+              <>
+                <Check size={15} />
+                Confirm paper swap
+              </>
+            ) : (
+              <>
+                <ArrowRightLeft size={15} />
+                Review paper swap
+              </>
             )}
-          </>
-        )}
-        {error && (
-          <p className="notice error" role="alert">
-            {error}
-          </p>
-        )}
-        {success && (
-          <TradeTransfer
-            phase="success"
-            input={success.input}
-            output={success.output}
-            inputAmount={decimal(success.quote.inputQuantity)}
-            outputAmount={decimal(success.quote.outputQuantity)}
-            paper
-          />
-        )}
-        <p className="fineprint">
-          This records a simulated sale and purchase together. No fees or
-          slippage are simulated, and no real tokens move.
+          </button>
+          {review && (
+            <button
+              className="btn ghost full"
+              type="button"
+              onClick={() => setReview(null)}
+            >
+              Edit swap
+            </button>
+          )}
+        </>
+      )}
+      {error && (
+        <p className="notice error" role="alert" style={{ marginBottom: 0 }}>
+          {error}
         </p>
-      </div>
+      )}
+      {success && (
+        <TradeTransfer
+          phase="success"
+          input={success.input}
+          output={success.output}
+          inputAmount={decimal(success.quote.inputQuantity)}
+          outputAmount={decimal(success.quote.outputQuantity)}
+          paper
+        />
+      )}
+      <p className="fineprint" style={{ marginTop: 0 }}>
+        Simulated swap at observed market prices. No fees or slippage.
+      </p>
+    </div>
+  );
+
+  if (inline) return body;
+
+  return (
+    <details className={styles.paperDetails}>
+      <summary>
+        <ArrowRightLeft size={16} aria-hidden="true" /> Swap paper assets{" "}
+        <ChevronDown size={16} aria-hidden="true" />
+      </summary>
+      {body}
     </details>
   );
 }

@@ -50,3 +50,60 @@
   color: var(--muted);
   font-size: 11px;
 }
+.compact {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--paper);
+  padding: 9px 12px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.compactStatus {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--muted);
+}
+.compactBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.compactDot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--muted);
+  flex-shrink: 0;
+}
+.compactDot[data-ready="true"] {
+  background: var(--up);
+}
+.compactDot[data-warn="true"] {
+  background: var(--warn);
+}
+.compact details summary {
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  list-style: none;
+  font-weight: 500;
+}
+.compact details summary::-webkit-details-marker {
+  display: none;
+}
+.compactChevron {
+  color: var(--muted);
+  font-size: 11px;
+}
+.compact .rows {
+  margin-top: 8px;
+}
+.compact .row {
+  padding: 8px 0;
+}

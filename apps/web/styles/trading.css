@@ -2,10 +2,17 @@
   display: none;
 }
 .trading-auth-actions {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  margin: 20px 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 8px;
+  margin: 2px 0;
+}
+.trading-auth-actions .wallet-adapter-dropdown {
+  width: 100%;
+}
+.trading-auth-actions .wallet-adapter-button {
+  width: 100%;
+  justify-content: center;
 }
 .actual-trade-panel .notice {
   display: block;

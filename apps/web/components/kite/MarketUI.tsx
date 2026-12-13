@@ -54,9 +54,15 @@ export const compactMoney = (value: number | null | undefined) =>
         maximumFractionDigits: 1,
       }).format(value);
 export function Change({ value }: { value: number | null | undefined }) {
+  const clean =
+    value == null || !Number.isFinite(value)
+      ? null
+      : Math.abs(value) < 0.005
+        ? 0
+        : value;
   return (
-    <span className={value == null ? "muted" : value >= 0 ? "up" : "down"}>
-      {value == null ? "—" : `${value >= 0 ? "+" : ""}${value.toFixed(2)}%`}
+    <span className={clean == null ? "muted" : clean >= 0 ? "up" : "down"}>
+      {clean == null ? "—" : `${clean >= 0 ? "+" : ""}${clean.toFixed(2)}%`}
     </span>
   );
 }

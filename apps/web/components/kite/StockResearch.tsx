@@ -11,13 +11,15 @@ import {
 import type { MarketAsset, StockResearch } from "@kite/sdk";
 import { Change, Empty } from "./MarketUI";
 import { researchClient } from "./research-client";
+import { RwaInsightsPanel } from "./RwaInsightsPanel";
 
 type ResearchTab =
-  "Overview" | "Technicals" | "Fundamentals" | "News" | "Events";
+  "Overview" | "Financials" | "Technicals" | "On-chain" | "News" | "Events";
 const tabs: ResearchTab[] = [
   "Overview",
+  "Financials",
   "Technicals",
-  "Fundamentals",
+  "On-chain",
   "News",
   "Events",
 ];
@@ -105,7 +107,7 @@ function useResearch(mint: string) {
   };
 }
 
-function Range({
+export function ResearchRange({
   label,
   low,
   high,
@@ -188,17 +190,37 @@ function PriceHistory({ research }: { research: StockResearch }) {
     <div className="research-history">
       <div className="research-chart-head">
         <div>
-          <strong>
+          <strong className="mono">
             {value(quote.close, research.profile?.currency ?? null)}
           </strong>
           <span>
-            <Change value={change} /> <small>from first close in view</small>
+            <Change value={change} />{" "}
+            <small>
+              {date(quote.date)} · Underlying close
+            </small>
           </span>
         </div>
-        <span className="research-chart-date">
-          {date(quote.date)}
-          <small>Daily close</small>
-        </span>
+        <div
+          className="filter-tabs"
+          role="group"
+          aria-label="Price history period"
+          style={{ margin: 0 }}
+        >
+          {(["1M", "3M", "6M", "1Y"] as const).map((item) => (
+            <button
+              key={item}
+              type="button"
+              aria-pressed={period === item}
+              className={period === item ? "active" : ""}
+              onClick={() => {
+                setPeriod(item);
+                setCursor(null);
+              }}
+            >
+              {item}
+            </button>
+          ))}
+        </div>
       </div>
       <svg
         viewBox={`0 0 ${width} ${height}`}
@@ -268,6 +290,7 @@ function PriceHistory({ research }: { research: StockResearch }) {
       </svg>
       <div className="chart-date-axis">
         <span>{date(bars[0].date)}</span>
+        <span>Underlying security · not a token quote</span>
         <span>{date(bars[bars.length - 1].date)}</span>
       </div>
       <input
@@ -279,57 +302,43 @@ function PriceHistory({ research }: { research: StockResearch }) {
         onChange={(event) => setCursor(Number(event.target.value))}
         aria-label="Explore daily closing prices"
       />
-      <div className="research-chart-footer">
-        <div
-          className="filter-tabs"
-          role="group"
-          aria-label="Price history period"
-        >
-          {(["1M", "3M", "6M", "1Y"] as const).map((item) => (
-            <button
-              key={item}
-              aria-pressed={period === item}
-              className={period === item ? "active" : ""}
-              onClick={() => {
-                setPeriod(item);
-                setCursor(null);
-              }}
-            >
-              {item}
-            </button>
-          ))}
-        </div>
-        <span>Underlying security · not a token quote</span>
-      </div>
     </div>
   );
 }
 
-function Overview({ research }: { research: StockResearch }) {
+function Overview({
+  research,
+  compact = false,
+}: {
+  research: StockResearch;
+  compact?: boolean;
+}) {
   const profile = research.profile;
   const last = research.bars.at(-1);
   return (
     <div className="research-stack">
       <PriceHistory research={research} />
-      <div className="research-split">
-        <Range
-          label="Latest session range"
-          low={last?.low ?? null}
-          high={last?.high ?? null}
-          current={last?.close ?? null}
-          currency={profile?.currency ?? null}
-        />
-        <Range
-          label="52 week range"
-          low={research.technicals?.low52w ?? null}
-          high={research.technicals?.high52w ?? null}
-          current={last?.close ?? null}
-          currency={profile?.currency ?? null}
-        />
-      </div>
+      {!compact && (
+        <div className="research-split">
+          <ResearchRange
+            label="Latest session range"
+            low={last?.low ?? null}
+            high={last?.high ?? null}
+            current={last?.close ?? null}
+            currency={profile?.currency ?? null}
+          />
+          <ResearchRange
+            label="52 week range"
+            low={research.technicals?.low52w ?? null}
+            high={research.technicals?.high52w ?? null}
+            current={last?.close ?? null}
+            currency={profile?.currency ?? null}
+          />
+        </div>
+      )}
       <section className="research-section">
         <div className="section-head">
-          <h3>The company behind the ticker</h3>
+          <h3>{compact ? "About" : "The company behind the ticker"}</h3>
           <BookOpen size={17} className="muted" />
         </div>
         <p className="research-copy">
@@ -338,30 +347,33 @@ function Overview({ research }: { research: StockResearch }) {
               ? `${profile.name}${profile.exchange ? ` is listed on ${profile.exchange}` : ""}. ${[profile.sector, profile.industry].filter(Boolean).join(" · ")}${profile.sector || profile.industry ? "." : ""}`
               : "A company profile is not currently available from the research source.")}
         </p>
-        <dl className="research-metrics">
-          <div>
-            <dt>Company</dt>
-            <dd>{profile?.name || research.symbol}</dd>
-          </div>
-          <div>
-            <dt>Exchange</dt>
-            <dd>{profile?.exchange || "Unavailable"}</dd>
-          </div>
-          <div>
-            <dt>Sector</dt>
-            <dd>{profile?.sector || "Unavailable"}</dd>
-          </div>
-          <div>
-            <dt>Industry</dt>
-            <dd>{profile?.industry || "Unavailable"}</dd>
-          </div>
-        </dl>
+        {!compact && (
+          <dl className="research-metrics">
+            <div>
+              <dt>Company</dt>
+              <dd>{profile?.name || research.symbol}</dd>
+            </div>
+            <div>
+              <dt>Exchange</dt>
+              <dd>{profile?.exchange || "Unavailable"}</dd>
+            </div>
+            <div>
+              <dt>Sector</dt>
+              <dd>{profile?.sector || "Unavailable"}</dd>
+            </div>
+            <div>
+              <dt>Industry</dt>
+              <dd>{profile?.industry || "Unavailable"}</dd>
+            </div>
+          </dl>
+        )}
         {profile?.sourceUrl && (
           <a
             href={profile.sourceUrl}
             target="_blank"
             rel="noreferrer"
             className="text-link"
+            style={compact ? { display: "inline-flex", marginTop: 10 } : undefined}
           >
             View company source <ExternalLink size={12} />
           </a>
@@ -421,7 +433,7 @@ function Technicals({ research }: { research: StockResearch }) {
           they are not forecasts or trade recommendations.
         </p>
       </div>
-      <Range
+      <ResearchRange
         label="52 week range"
         low={technicals.low52w}
         high={technicals.high52w}
@@ -593,60 +605,72 @@ function Events({ research }: { research: StockResearch }) {
   );
 }
 
-export function StockResearchPanel({ asset }: { asset: MarketAsset }) {
+export function StockResearchPanel({
+  asset,
+  compactOverview = false,
+  onResearchChange,
+}: {
+  asset: MarketAsset;
+  compactOverview?: boolean;
+  onResearchChange?: (research: StockResearch | null) => void;
+}) {
   const { data, loading, error, retry } = useResearch(asset.mint);
   const [tab, setTab] = useState<ResearchTab>("Overview");
   const id = useId();
+
+  useEffect(() => {
+    onResearchChange?.(data);
+  }, [data, onResearchChange]);
+
   return (
     <section className="panel stock-research" aria-label="Company research">
-      <div className="research-header">
-        <div>
-          <h2>Build your point of view.</h2>
+      <div className="research-tabs-bar">
+        <div
+          className="research-tabs"
+          role="tablist"
+          aria-label="Company research sections"
+        >
+          {tabs.map((item, index) => (
+            <button
+              key={item}
+              id={`${id}-tab-${item}`}
+              role="tab"
+              aria-selected={tab === item}
+              aria-controls={`${id}-panel`}
+              tabIndex={tab === item ? 0 : -1}
+              onClick={() => setTab(item)}
+              onKeyDown={(event) => {
+                const next =
+                  event.key === "ArrowRight"
+                    ? (index + 1) % tabs.length
+                    : event.key === "ArrowLeft"
+                      ? (index - 1 + tabs.length) % tabs.length
+                      : event.key === "Home"
+                        ? 0
+                        : event.key === "End"
+                          ? tabs.length - 1
+                          : null;
+                if (next !== null) {
+                  event.preventDefault();
+                  setTab(tabs[next]);
+                  document.getElementById(`${id}-tab-${tabs[next]}`)?.focus();
+                }
+              }}
+            >
+              {item}
+            </button>
+          ))}
         </div>
         <button
           className="icon-btn"
           aria-label="Refresh company research"
+          title="Refresh company research"
           disabled={loading}
           onClick={retry}
+          style={{ marginRight: 10, flexShrink: 0 }}
         >
-          <RefreshCw size={15} />
+          <RefreshCw size={14} className={loading ? "spin" : ""} />
         </button>
-      </div>
-      <div
-        className="research-tabs"
-        role="tablist"
-        aria-label="Company research sections"
-      >
-        {tabs.map((item, index) => (
-          <button
-            key={item}
-            id={`${id}-tab-${item}`}
-            role="tab"
-            aria-selected={tab === item}
-            aria-controls={`${id}-panel`}
-            tabIndex={tab === item ? 0 : -1}
-            onClick={() => setTab(item)}
-            onKeyDown={(event) => {
-              const next =
-                event.key === "ArrowRight"
-                  ? (index + 1) % tabs.length
-                  : event.key === "ArrowLeft"
-                    ? (index - 1 + tabs.length) % tabs.length
-                    : event.key === "Home"
-                      ? 0
-                      : event.key === "End"
-                        ? tabs.length - 1
-                        : null;
-              if (next !== null) {
-                event.preventDefault();
-                setTab(tabs[next]);
-                document.getElementById(`${id}-tab-${tabs[next]}`)?.focus();
-              }
-            }}
-          >
-            {item}
-          </button>
-        ))}
       </div>
       <div
         id={`${id}-panel`}
@@ -654,43 +678,48 @@ export function StockResearchPanel({ asset }: { asset: MarketAsset }) {
         aria-labelledby={`${id}-tab-${tab}`}
         tabIndex={0}
       >
-        {loading && !data ? (
-          <div className="research-loading" role="status">
-            <RefreshCw size={20} />
-            <h3>Gathering the company picture</h3>
-            <p>Loading reported financials, price history, and news.</p>
-          </div>
-        ) : null}
-        {loading && data && (
-          <p className="fineprint" role="status">
-            Refreshing company research. Previous observations remain visible.
-          </p>
+        {tab === "On-chain" ? (
+          <RwaInsightsPanel key={`rwa-${asset.mint}`} asset={asset} embedded />
+        ) : (
+          <>
+            {loading && !data ? (
+              <div className="research-loading" role="status">
+                <RefreshCw size={20} className="spin" />
+                <h3>Loading company research</h3>
+                <p>Gathering price history, financials, and headlines.</p>
+              </div>
+            ) : null}
+            {loading && data && (
+              <p className="fineprint" style={{ padding: "10px 24px 0" }} role="status">
+                Refreshing research…
+              </p>
+            )}
+            {error && (
+              <div className="notice error" role="alert">
+                {error}
+                <button onClick={retry}>Retry</button>
+              </div>
+            )}
+            {data &&
+              (tab === "Overview" ? (
+                <Overview research={data} compact={compactOverview} />
+              ) : tab === "Technicals" ? (
+                <Technicals research={data} />
+              ) : tab === "Financials" ? (
+                <Fundamentals research={data} />
+              ) : tab === "News" ? (
+                <News research={data} />
+              ) : (
+                <Events research={data} />
+              ))}
+          </>
         )}
-        {error && (
-          <div className="notice error" role="alert">
-            {error}
-            <button onClick={retry}>Retry</button>
-          </div>
-        )}
-        {data &&
-          (tab === "Overview" ? (
-            <Overview research={data} />
-          ) : tab === "Technicals" ? (
-            <Technicals research={data} />
-          ) : tab === "Fundamentals" ? (
-            <Fundamentals research={data} />
-          ) : tab === "News" ? (
-            <News research={data} />
-          ) : (
-            <Events research={data} />
-          ))}
       </div>
-      {data && (
+      {data && tab !== "On-chain" && (
         <footer className="research-sources">
           <p>
-            Company research uses the underlying security, which may trade at a
-            different price and scale from {asset.symbol}. Retrieved{" "}
-            {date(data.asOf)}.
+            Research reflects the underlying security ({asset.underlyingSymbol}),
+            which may differ in price from {asset.symbol}. Updated {date(data.asOf)}.
           </p>
           <div>
             {data.sources.map((source) => (
