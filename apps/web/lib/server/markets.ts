@@ -37,14 +37,61 @@ function withCurrentBasketDefinitions(value: MarketSnapshot): MarketSnapshot {
   return { ...value, baskets: resolveAllMarketBaskets(value.assets) };
 }
 
+function hasCoinGeckoCatalogFailure(value: MarketSnapshot): boolean {
+  const warnings = Array.isArray(value.warnings) ? value.warnings : [];
+  if (
+    warnings.some((warning) =>
+      /coingecko rwa (?:catalog enrichment|market summary)|coingecko rwa issuer catalogs/i.test(
+        warning,
+      ),
+    )
+  ) {
+    return true;
+  }
+  const coingeckoEnabled = Boolean(process.env.COINGECKO_API_KEY?.trim());
+  return (
+    coingeckoEnabled &&
+    (!Array.isArray(value.sources) ||
+      !value.sources.includes("CoinGecko RWA Markets"))
+  );
+}
+
 function catalogLifetime(value: MarketSnapshot): number {
-  return hasCompleteIssuerCatalogs(value) ? CATALOG_TTL : 5_000;
+  return hasCompleteIssuerCatalogs(value) && !hasCoinGeckoCatalogFailure(value)
+    ? CATALOG_TTL
+    : 5_000;
 }
 
 function remainingLifetime(value: MarketSnapshot, lifetime: number): number {
   const observedAt = Date.parse(value.asOf);
   if (!Number.isFinite(observedAt)) return 0;
   return Math.max(0, lifetime - Math.max(0, Date.now() - observedAt));
+}
+
+function canPersistSnapshot(value: MarketSnapshot): boolean {
+  return (
+    value.status !== "unavailable" &&
+    value.assets.length > 0 &&
+    value.assets.some((a) => a.issuer === "xstocks") &&
+    !hasCoinGeckoCatalogFailure(value)
+  );
+}
+
+function isUsableStoredCatalog(
+  value: MarketSnapshot | null | undefined,
+): value is MarketSnapshot {
+  return Boolean(
+    value &&
+      value.issuerCatalogVersion === ISSUER_CATALOG_VERSION &&
+      canPersistSnapshot(value) &&
+      remainingLifetime(value, catalogLifetime(value)) > 0,
+  );
+}
+
+function isUsableStoredSnapshot(
+  value: MarketSnapshot | null | undefined,
+): value is MarketSnapshot {
+  return Boolean(value && canPersistSnapshot(value));
 }
 
 /** Identity and issuer trading status never wait for the whole price universe. */
@@ -56,14 +103,7 @@ export async function getServerMarketCatalog(): Promise<MarketSnapshot> {
     if (isRedisConfigured()) {
       try {
         const fromRedis = await getRedisCatalog();
-        if (
-          fromRedis &&
-          fromRedis.issuerCatalogVersion === ISSUER_CATALOG_VERSION &&
-          fromRedis.assets.length &&
-          fromRedis.status !== "unavailable" &&
-          fromRedis.assets.some((a) => a.issuer === "xstocks") &&
-          remainingLifetime(fromRedis, catalogLifetime(fromRedis)) > 0
-        ) {
+        if (isUsableStoredCatalog(fromRedis)) {
           catalog = {
             value: withCurrentBasketDefinitions(fromRedis),
             expiresAt:
@@ -80,14 +120,7 @@ export async function getServerMarketCatalog(): Promise<MarketSnapshot> {
     if (isDiskCacheConfigured()) {
       try {
         const fromDisk = await getDiskCatalog();
-        if (
-          fromDisk &&
-          fromDisk.issuerCatalogVersion === ISSUER_CATALOG_VERSION &&
-          fromDisk.assets.length &&
-          fromDisk.status !== "unavailable" &&
-          fromDisk.assets.some((a) => a.issuer === "xstocks") &&
-          remainingLifetime(fromDisk, catalogLifetime(fromDisk)) > 0
-        ) {
+        if (isUsableStoredCatalog(fromDisk)) {
           catalog = {
             value: withCurrentBasketDefinitions(fromDisk),
             expiresAt:
@@ -110,10 +143,7 @@ export async function getServerMarketCatalog(): Promise<MarketSnapshot> {
       value,
       expiresAt: Date.now() + catalogLifetime(value),
     };
-    if (
-      value.assets.length &&
-      value.assets.some((a) => a.issuer === "xstocks")
-    ) {
+    if (canPersistSnapshot(value)) {
       await Promise.allSettled([
         setRedisCatalog(value, 86400),
         setDiskCatalog(value),
@@ -184,10 +214,7 @@ function refresh(initial?: MarketSnapshot): Promise<MarketSnapshot> {
         value: retainReferences(value),
         expiresAt: Date.now() + PRICE_TTL,
       };
-      if (
-        value.status !== "unavailable" &&
-        value.assets.some((a) => a.issuer === "xstocks")
-      ) {
+      if (canPersistSnapshot(value)) {
         void setRedisMarketSnapshot(cached.value, 86400);
         void setDiskMarketSnapshot(cached.value);
       }
@@ -203,11 +230,7 @@ function refresh(initial?: MarketSnapshot): Promise<MarketSnapshot> {
       onUpdate: publish,
     });
     publish(value);
-    if (
-      value.status !== "unavailable" &&
-      value.assets.some((a) => a.issuer === "xstocks") &&
-      cached?.value
-    ) {
+    if (canPersistSnapshot(value) && cached?.value) {
       await Promise.allSettled([
         setRedisMarketSnapshot(cached.value, 86400),
         setDiskMarketSnapshot(cached.value),
@@ -265,12 +288,7 @@ export async function getServerMarkets(
   if (!cached && isRedisConfigured()) {
     try {
       const fromRedis = await getRedisMarketSnapshot();
-      if (
-        fromRedis &&
-        fromRedis.assets.length &&
-        fromRedis.status !== "unavailable" &&
-        fromRedis.assets.some((a) => a.issuer === "xstocks")
-      ) {
+      if (isUsableStoredSnapshot(fromRedis)) {
         const remainingTtl = remainingLifetime(fromRedis, PRICE_TTL);
         cached = {
           value: withCurrentBasketDefinitions(fromRedis),
@@ -286,12 +304,7 @@ export async function getServerMarkets(
   if (!cached && isDiskCacheConfigured()) {
     try {
       const fromDisk = await getDiskMarketSnapshot();
-      if (
-        fromDisk &&
-        fromDisk.assets.length &&
-        fromDisk.status !== "unavailable" &&
-        fromDisk.assets.some((a) => a.issuer === "xstocks")
-      ) {
+      if (isUsableStoredSnapshot(fromDisk)) {
         const remainingTtl = remainingLifetime(fromDisk, PRICE_TTL);
         cached = {
           value: withCurrentBasketDefinitions(fromDisk),

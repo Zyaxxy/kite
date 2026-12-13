@@ -13,17 +13,12 @@ import { EmptyState, FilterRow } from "../components/Primitives";
 import { IconChevronRight } from "../components/Icons";
 import { useKite } from "../state/KiteProvider";
 import { useTheme } from "../theme";
+import {
+  EXPLORE_FILTERS,
+  filterExploreAssets,
+} from "../lib/explore-filters";
 
-const FILTERS = [
-  "All assets",
-  "Top gainers",
-  "Top losers",
-  "Most traded",
-  "With prices",
-  "xStocks",
-  "PreStocks",
-  "ETFs",
-] as const;
+const FILTERS = EXPLORE_FILTERS;
 export function ExploreScreen({
   onAsset,
   onBaskets,
@@ -37,58 +32,17 @@ export function ExploreScreen({
   const { market, watchlist, loading, refresh, error } = useKite();
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("All assets");
-  const entries = useMemo(() => {
-    const search = query.trim().toLowerCase();
-    const matches = (value: string) => value.toLowerCase().includes(search);
-    return (market?.assets ?? [])
-      .filter((asset) => {
-        if (watchlistOnly && !watchlist.includes(asset.mint)) return false;
-        if (
-          filter === "With prices" &&
-          (asset.priceUsd === null || asset.tradingHalted)
-        )
-          return false;
-        if (
-          filter === "Top gainers" &&
-          (asset.change24hPct === null || asset.change24hPct <= 0)
-        )
-          return false;
-        if (
-          filter === "Top losers" &&
-          (asset.change24hPct === null || asset.change24hPct >= 0)
-        )
-          return false;
-        if (
-          filter === "Most traded" &&
-          (asset.volume24hUsd === null || asset.volume24hUsd <= 0)
-        )
-          return false;
-        if (filter === "xStocks" && asset.issuer !== "xstocks") return false;
-        if (filter === "PreStocks" && asset.issuer !== "prestocks")
-          return false;
-        if (filter === "ETFs" && asset.kind !== "etf") return false;
-        return matches(
-          `${asset.symbol} ${asset.name} ${asset.underlyingSymbol} ${asset.mint}`,
-        );
-      })
-      .sort((a, b) => {
-        if (filter === "Top gainers") {
-          return (b.change24hPct ?? -Infinity) - (a.change24hPct ?? -Infinity);
-        }
-        if (filter === "Top losers") {
-          return (a.change24hPct ?? Infinity) - (b.change24hPct ?? Infinity);
-        }
-        if (filter === "Most traded") {
-          return (b.volume24hUsd ?? 0) - (a.volume24hUsd ?? 0);
-        }
-        return (
-          Number(b.priceUsd !== null && !b.tradingHalted) -
-            Number(a.priceUsd !== null && !a.tradingHalted) ||
-          (b.volume24hUsd ?? 0) - (a.volume24hUsd ?? 0) ||
-          a.name.localeCompare(b.name)
-        );
-      });
-  }, [market, watchlist, watchlistOnly, filter, query]);
+  const entries = useMemo(
+    () =>
+      filterExploreAssets({
+        assets: market?.assets ?? [],
+        filter,
+        query,
+        watchlist,
+        watchlistOnly,
+      }),
+    [market, watchlist, watchlistOnly, filter, query],
+  );
   return (
     <FlatList<MarketAsset>
       style={ui.screen}
