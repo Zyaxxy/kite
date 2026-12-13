@@ -13,7 +13,7 @@ import {
 import type {
   BackedCorporateActionsFeed,
   CoinGeckoRwaTicker,
-  DripGuardEvaluation,
+  KiteGuardEvaluation,
   GuardedDcaBacktestResult,
   MarketAsset,
   SolanaOhlcvCandle,
@@ -28,7 +28,7 @@ interface RwaPoolsPayload {
   candles: SolanaOhlcvCandle[];
   tickers: CoinGeckoRwaTicker[];
   corporateActions: BackedCorporateActionsFeed | null;
-  guard: DripGuardEvaluation;
+  guard: KiteGuardEvaluation;
   observedAt: string;
   error?: string;
 }
@@ -237,7 +237,7 @@ export function RwaInsightsPanel({
 
       {loading && (
         <div className="notice" style={{ marginTop: 14 }} role="status">
-          <RefreshCw size={14} /> Loading CoinGecko Solana pool depth and Drip
+          <RefreshCw size={14} /> Loading CoinGecko Solana pool depth and kite
           guard checks…
         </div>
       )}
@@ -417,7 +417,7 @@ export function RwaInsightsPanel({
       <div className="flex-between" style={{ gap: 12, flexWrap: "wrap" }}>
         <div>
           <strong style={{ fontSize: 13 }}>
-            30-Day Naive vs. Drip-Guarded DCA Backtest
+            30-Day Naive vs. kite-Guarded DCA Backtest
           </strong>
           <p className="muted" style={{ fontSize: 11, marginTop: 2 }}>
             Tests CoinGecko historical candles against your{" "}

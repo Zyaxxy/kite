@@ -29,7 +29,7 @@ export const GUARD_PAUSE_REASON = {
   MANUAL_OWNER_PAUSE: 4,
 } as const;
 
-export type DripGuardDecisionStatus =
+export type KiteGuardDecisionStatus =
   | "clear"
   | "paused_corporate_action"
   | "deferred_price_cap"
@@ -74,7 +74,7 @@ export interface FairPriceResolution {
   reason: string;
 }
 
-export interface DripGuardEvaluationInput {
+export interface KiteGuardEvaluationInput {
   symbol: string;
   mint: string;
   quotePriceUsd: number | null;
@@ -87,8 +87,8 @@ export interface DripGuardEvaluationInput {
   nowMs?: number;
 }
 
-export interface DripGuardEvaluation {
-  status: DripGuardDecisionStatus;
+export interface KiteGuardEvaluation {
+  status: KiteGuardDecisionStatus;
   pauseReason: GuardPauseReasonCode;
   allowExecution: boolean;
   symbol: string;
@@ -130,7 +130,7 @@ export function formatMultiplierE9(multiplierE9: bigint): string {
 }
 
 /**
- * Compute scaled share base units using Drip's 1e9 fixed-point formula:
+ * Compute scaled share base units using kite's 1e9 fixed-point formula:
  * `scaled = (rawAmount * multiplierE9) / 1_000_000_000`.
  */
 export function computeScaledShareAmount(
@@ -205,7 +205,7 @@ export function isInPostExDateMultiplierWindow(
 }
 
 /**
- * Evaluate fair price using Drip's waterfall:
+ * Evaluate fair price using kite's waterfall:
  * Pyth (15m staleness + 1% confidence gate) -> CoinGecko / Kraken -> Yahoo.
  * Fail-closed: if Pyth is present but stale/wide-confidence and no healthy fallback exists,
  * returns `status: "stale"` or `"unavailable"`.
@@ -296,8 +296,8 @@ export function evaluateFairPriceWaterfall(params: {
  * 4. Quote premium vs. fair price cap (with 80% hysteresis for previously deferred legs).
  */
 export function evaluateExecutionGuard(
-  input: DripGuardEvaluationInput,
-): DripGuardEvaluation {
+  input: KiteGuardEvaluationInput,
+): KiteGuardEvaluation {
   const nowMs = input.nowMs ?? Date.now();
   const checkedAt = new Date(nowMs).toISOString();
   const configuredCapBps =

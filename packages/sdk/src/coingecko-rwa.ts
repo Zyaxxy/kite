@@ -11,7 +11,7 @@ import {
   evaluateExecutionGuard,
   evaluateFairPriceWaterfall,
   type BackedCorporateAction,
-  type DripGuardEvaluation,
+  type KiteGuardEvaluation,
 } from "./guard/kite-dca-guard";
 
 export const COINGECKO_PRO_BASE_URL = "https://pro-api.coingecko.com/api/v3";
@@ -122,7 +122,7 @@ export interface GuardedDcaBacktestLeg {
   premiumBps: number;
   naiveShares: number;
   guardedShares: number;
-  decision: DripGuardEvaluation["status"];
+  decision: KiteGuardEvaluation["status"];
   reason: string;
 }
 
@@ -644,7 +644,7 @@ export async function fetchSolanaPoolOhlcv(
 }
 
 /**
- * Historical DCA strategy backtester comparing Naive DCA vs. Drip-Guarded DCA
+ * Historical DCA strategy backtester comparing Naive DCA vs. kite-Guarded DCA
  * over CoinGecko RWA / GeckoTerminal pool OHLCV series.
  */
 export function backtestGuardedDcaStrategy(

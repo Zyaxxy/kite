@@ -169,7 +169,7 @@ fn a_year_of_daily_installments_allows_the_short_review_window() {
 }
 
 #[test]
-fn drip_dividend_scaling_and_overflow_checks_match_fixed_point_scale() {
+fn kite_dividend_scaling_and_overflow_checks_match_fixed_point_scale() {
     use crate::instructions::{compute_scaled_amount, verify_multiplier_within_tolerance};
     // 1.0125x dividend multiplier (e.g. AAPLx post-ex-date)
     let multiplier_e9 = 1_012_500_000u64;
@@ -185,7 +185,7 @@ fn drip_dividend_scaling_and_overflow_checks_match_fixed_point_scale() {
 }
 
 #[test]
-fn drip_price_cap_enforces_max_premium_bps_and_rejects_weekend_spike() {
+fn kite_price_cap_enforces_max_premium_bps_and_rejects_weekend_spike() {
     use crate::instructions::verify_price_within_cap;
     // Fair price $200.00, 3% (300 bps) cap => max $206.00
     assert_eq!(verify_price_within_cap(204_000_000, 200_000_000, 300).unwrap(), 200);

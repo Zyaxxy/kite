@@ -93,7 +93,7 @@ test("GET /api/rwa/pools validates mint and returns CoinGecko pools + KiteDCA gu
   }
 });
 
-test("POST /api/rwa/backtest runs Naive vs Drip-Guarded DCA backtest on CoinGecko chart", async () => {
+test("POST /api/rwa/backtest runs Naive vs kite-Guarded DCA backtest on CoinGecko chart", async () => {
   const originalFetch = globalThis.fetch;
   const startSec = 1_795_000_000;
   const day = 86_400;
