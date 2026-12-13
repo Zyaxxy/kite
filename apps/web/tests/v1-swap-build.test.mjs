@@ -90,6 +90,10 @@ function builder({
         return [];
       },
     },
+    "./jupiter-idl": {
+      validateJupiterExactInWithRefresh: async (terms) =>
+        sdk.validateJupiterExactInInstruction(terms),
+    },
     "./jupiter-build": {
       fetchJupiterBuild: async (params) => {
         calls.quotes++;

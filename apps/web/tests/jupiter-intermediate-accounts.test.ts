@@ -234,6 +234,11 @@ function builder({
     },
     "./jito-bundles": {},
     "./jupiter-lookup-tables": { loadVerifiedLookupTables: async () => [] },
+    "./jupiter-idl": {
+      validateJupiterExactInWithRefresh: async (
+        terms: Parameters<typeof sdk.validateJupiterExactInInstruction>[0],
+      ) => sdk.validateJupiterExactInInstruction(terms),
+    },
     "./jupiter-build": {
       fetchJupiterBuild: async (params: URLSearchParams) => {
         calls.quotes++;

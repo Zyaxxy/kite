@@ -20,7 +20,15 @@ The reader consumes the full Borsh payload from its discriminator, using explici
 
 `otherAmountThreshold` is not an independent encoded argument. The build API's threshold is checked for coherence using `quotedOutAmount - floor(quotedOutAmount * slippageBps / 10000)`. The captured, unsigned mainnet build fixture demonstrates this rounding: quoted output 100439, slippage 100 bps, threshold 99435. The code does not rewrite instruction bytes or infer its argument positions from the response JSON. Mainnet simulation and recipient balance checks remain mandatory. These tests do not establish funded execution or independently prove the program's runtime rounding implementation.
 
-## Reviewed refresh procedure
+## Automatic runtime refresh and manual baseline updates
+
+When live routing encounters an unknown `Swap` or nested enum variant, [`validateJupiterExactInWithRefresh`](../../../../apps/web/lib/server/jupiter-idl.ts) automatically checks Redis (`kite:jupiter:exact-in-schema:v1`) and, on miss or continued mismatch (with a 60-second RPC cooldown and in-flight coalescing), fetches Jupiter's program-owned Anchor IDL account (`C88XWfp26heEmDkmfSzeXP7Fd7GQJ2j9dDTUsyiZbUTa`) at `finalized` over the verified mainnet RPC. [`extractJupiterExactInSchema`](../jupiter-instruction.ts) enforces that the four ExactIn instruction discriminators, argument layouts, and account prefixes still match the reviewed schema before accepting updated `Swap`/type definitions.
+
+To also refresh the static baseline in `exact-in.ts` locally:
+
+```sh
+node --import tsx scripts/refresh-jupiter-idl.ts
+```
 
 1. Read `getGenesisHash` through the intended HTTPS RPC and require the mainnet genesis above.
 2. Derive the Anchor IDL address: find the empty-seed program PDA, then `PublicKey.createWithSeed(base, "anchor:idl", program)`. Require the account owner to equal the Jupiter program.

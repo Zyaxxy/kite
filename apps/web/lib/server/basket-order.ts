@@ -15,7 +15,6 @@ import {
   allocateBasketInput,
   basketInputDebitBounds,
   validateBasketInputDebit,
-  validateJupiterExactInInstruction,
   getJupiterIntermediateMints,
   validateJupiterIntermediateMint,
   composeBasketV0Chunks,
@@ -53,6 +52,7 @@ import {
 import { authorizeBundle } from "./bundle-authorization";
 import { prepareJitoTip } from "./jito-bundles";
 import { loadVerifiedLookupTables } from "./jupiter-lookup-tables";
+import { validateJupiterExactInWithRefresh } from "./jupiter-idl";
 import { resolvePublishedCreatorBasket } from "./creator-store";
 
 type ApiInstruction = {
@@ -546,7 +546,7 @@ async function prepareAllocationOrder(
         (r.otherInstructions?.length ?? 0) > 0
       )
         throw new Error("Unsupported basket router instructions.");
-      validateJupiterExactInInstruction({
+      await validateJupiterExactInWithRefresh({
         instruction: {
           ...r.swapInstruction,
           data: Buffer.from(r.swapInstruction.data, "base64"),

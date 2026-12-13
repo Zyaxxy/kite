@@ -55,6 +55,11 @@ test("customAllocations validation in prepareAllocationOrder", async () => {
         return { getTradeMintDecimals: async () => 6 };
       if (mod === "./creator-store")
         return { resolvePublishedCreatorBasket: async () => null };
+      if (mod === "./jupiter-idl")
+        return {
+          validateJupiterExactInWithRefresh: async (terms) =>
+            sdk.validateJupiterExactInInstruction(terms),
+        };
       if (
         [
           "./bundle-authorization",

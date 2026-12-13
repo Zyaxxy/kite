@@ -49,6 +49,10 @@ function prepare({ market = {}, inputMint = sdk.MAINNET_USDC_MINT, basketId = "s
     "./bundle-authorization": {},
     "./jito-bundles": {},
     "./jupiter-lookup-tables": {},
+    "./jupiter-idl": {
+      validateJupiterExactInWithRefresh: async (terms) =>
+        sdk.validateJupiterExactInInstruction(terms),
+    },
     "./composed-transactions": {
       selectMainnetTransactionVersion: async () => 1,
       mainnetRpc: async () => { calls.rpc++; return { value: [] }; },
