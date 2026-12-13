@@ -575,7 +575,6 @@ export function RecurringInvestingPanel({
                 </>
               ) : (
                 <>
-                  <Sparkles size={13} />
                   <span>Claim 500 KUSD</span>
                 </>
               )}
